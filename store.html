@@ -1,0 +1,983 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store – Solar Diary™ Official Shop</title>
+<meta name="description" content="Verify your mobile via OTP and order Solar Diary™ editions with India Post doorstep delivery.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@700&family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --green:#3F7A22; --green-d:#2E5C18; --green-l:#6BA745; --mint:#EEF3E8;
+  --orange:#EE8A1A; --orange-d:#B85C00; --cream:#FFF5E6; --ink:#1f241d; --muted:#596157; --line:#C5D6BA;
+  --radius:16px; --max:1180px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Lato,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);font-size:16px;line-height:1.55;background:#f6f9f4}
+a{color:var(--green)} a:hover{color:var(--green-d)}
+h1,h2,h3{line-height:1.22;margin:0}
+h1,h2{font-family:"Noto Serif",Georgia,serif;color:var(--green-d)}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+.eyebrow{font-size:12px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:var(--orange-d);margin-bottom:6px}
+
+/* Top Bar & Header */
+.topbar{height:6px;background:linear-gradient(90deg,var(--orange) 0 50%,var(--green-l) 50% 100%)}
+header.site{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.98);backdrop-filter:blur(8px);border-bottom:1px solid #dfe8d9}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:74px}
+.brand{font-family:"Noto Serif",Georgia,serif;font-size:24px;font-weight:900;color:var(--green-d);text-decoration:none}
+.brand span{color:var(--orange)}
+.nav-left{display:flex;align-items:center;gap:20px}
+.nav-actions{display:flex;align-items:center;gap:12px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:999px;font-weight:900;text-decoration:none;border:2px solid transparent;cursor:pointer;font-size:15px;font-family:inherit;transition:.16s ease}
+.btn-primary{background:var(--green);color:#fff} .btn-primary:hover{background:var(--green-d);color:#fff;transform:translateY(-1px)}
+.btn-orange{background:var(--orange);color:#fff} .btn-orange:hover{background:var(--orange-d);color:#fff;transform:translateY(-1px)}
+.btn-ghost{border-color:var(--green);color:var(--green);background:#fff} .btn-ghost:hover{background:var(--mint)}
+.btn-sm{min-height:38px;padding:0 16px;font-size:14px}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.badge{background:var(--orange-d);color:#fff;border-radius:999px;padding:2px 8px;font-size:12px}
+
+/* Store Hero & Status Strip */
+.store-hero{background:linear-gradient(180deg,#ffffff 0%,var(--mint) 100%);padding:38px 0 34px;border-bottom:1px solid var(--line)}
+.hero-flex{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:20px}
+.status-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px 20px;margin-top:22px;box-shadow:0 6px 20px rgba(46,92,24,.05)}
+
+/* Product Grid */
+section.catalog{padding:44px 0 64px}
+.products{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;align-items:stretch}
+.p-card{background:#fff;border:2px solid var(--line);border-radius:20px;padding:22px;display:flex;flex-direction:column;justify-content:space-between;transition:.2s ease;position:relative}
+.p-card:hover{border-color:var(--green);transform:translateY(-4px);box-shadow:0 16px 34px rgba(46,92,24,.10)}
+.p-top-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.p-tag{display:inline-block;background:var(--cream);color:var(--orange-d);font-weight:900;font-size:11px;padding:4px 11px;border-radius:999px;text-transform:uppercase;letter-spacing:.08em}
+.stock-pill{font-size:12px;font-weight:900;padding:4px 10px;border-radius:999px}
+.stock-in{background:#e6f4ea;color:#1e6e34}
+.stock-low{background:#fef3c7;color:#92400e}
+.stock-out{background:#fee2e2;color:#991b1b}
+
+/* Realistic Diary Visual Frame */
+.p-visual{height:210px;border-radius:14px;background:radial-gradient(circle at 30% 25%,#fffdf9 0%,#eef3e8 65%,#dce7d3 100%);border:1px solid #d7e4ce;display:flex;align-items:center;justify-content:center;margin-bottom:16px;overflow:hidden;padding:12px}
+.p-visual img{width:100%;height:100%;object-fit:cover;border-radius:10px}
+.p-visual svg{width:100%;height:100%;max-height:186px;filter:drop-shadow(0 10px 14px rgba(34,54,22,.18))}
+
+.p-title{font-size:20px;color:var(--green-d);margin-bottom:6px}
+.p-desc{font-size:14.5px;color:var(--muted);margin:0 0 14px;min-height:66px}
+.p-card label{font-weight:700;font-size:13.5px;color:var(--ink);display:grid;gap:5px}
+.p-card select{padding:10px 12px;border:2px solid var(--line);border-radius:10px;font:inherit;font-size:14.5px;width:100%;background:#fff}
+
+.p-footer{margin-top:16px;padding-top:14px;border-top:1px solid #edf2ea}
+.p-price{font-family:"Noto Serif",Georgia,serif;font-size:28px;color:var(--green-d);font-weight:700;margin-bottom:12px}
+.p-price small{font-family:Lato,sans-serif;font-size:13px;color:var(--muted);font-weight:400}
+
+/* =========================================================
+   HORIZONTAL WIDE RECTANGULAR AUTH MODAL (SPLIT LANDSCAPE)
+   ========================================================= */
+.overlay{position:fixed;inset:0;background:rgba(18,32,12,.65);backdrop-filter:blur(4px);z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
+.overlay.open{display:flex}
+
+.modal-wide{
+  background:#fff;
+  border-radius:22px;
+  width:100%;
+  max-width:960px;
+  min-height:460px;
+  max-height:90vh;
+  overflow:hidden;
+  display:grid;
+  grid-template-columns:340px 1fr;
+  position:relative;
+  box-shadow:0 28px 70px rgba(0,0,0,.32);
+  border:2px solid var(--line);
+}
+.modal-left{
+  background:linear-gradient(155deg,var(--green-d) 0%,var(--green) 100%);
+  color:#fff;
+  padding:34px 28px;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+}
+.modal-left h2{color:#fff;font-size:28px;margin:8px 0 12px}
+.modal-left p{color:#e7f2e0;font-size:14.5px;margin:0}
+.perk-list{list-style:none;padding:0;margin:22px 0;display:grid;gap:12px;font-size:14px}
+.perk-list li{display:flex;align-items:flex-start;gap:10px}
+.perk-list span{background:rgba(255,255,255,.18);width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:900;flex-shrink:0;font-size:12px}
+
+.modal-right{
+  padding:30px 34px;
+  overflow-y:auto;
+  position:relative;
+}
+.close-x{position:absolute;right:18px;top:16px;background:var(--mint);border:none;width:36px;height:36px;border-radius:50%;font-size:20px;font-weight:900;cursor:pointer;color:var(--green-d);z-index:5}
+.close-x:hover{background:#dce8d2}
+
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--mint);padding:5px;border-radius:999px;margin:0 36px 20px 0}
+.tab-btn{border:none;background:transparent;padding:9px 14px;border-radius:999px;font-weight:900;font-size:14.5px;cursor:pointer;color:var(--green-d)}
+.tab-btn.active{background:var(--green);color:#fff}
+
+/* Horizontal 2-Column Form Grid inside Wide Modal */
+.h-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.h-span-2{grid-column:1 / -1}
+label{font-weight:700;font-size:13.5px;display:grid;gap:4px;color:#2b3328}
+input,select,textarea{font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:10px;width:100%;font-size:14.5px;background:#fff}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--orange);box-shadow:0 0 0 3px rgba(238,138,26,.18)}
+
+.alert{padding:10px 14px;border-radius:10px;font-size:13.5px;font-weight:700;display:none;margin-bottom:14px}
+.alert.err{display:block;background:#fdeaea;color:#a61b1b;border:1px solid #f5c2c2}
+.alert.ok{display:block;background:var(--mint);color:var(--green-d);border:1px solid var(--green-l)}
+
+/* =========================================================
+   WIDE CART & INDIA POST SEGMENTED ADDRESS CHECKOUT MODAL
+   ========================================================= */
+.checkout-modal{
+  background:#fff;
+  border-radius:22px;
+  width:100%;
+  max-width:1040px;
+  max-height:92vh;
+  overflow-y:auto;
+  padding:28px 32px;
+  position:relative;
+  box-shadow:0 28px 70px rgba(0,0,0,.32);
+  border:2px solid var(--line);
+}
+.checkout-split{display:grid;grid-template-columns:360px 1fr;gap:28px;margin-top:16px}
+.cart-box{background:var(--mint);border-radius:16px;padding:20px;display:flex;flex-direction:column;justify-content:space-between}
+.cart-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.qty-box{display:flex;align-items:center;gap:7px}
+.qty-btn{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:#fff;font-weight:900;cursor:pointer}
+.addr-section-title{font-size:14px;font-weight:900;text-transform:uppercase;letter-spacing:.08em;color:var(--green-d);border-bottom:2px solid var(--mint);padding-bottom:6px;margin:4px 0 12px}
+.addr-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.upi-box{background:var(--cream);border:2px dashed var(--orange);border-radius:12px;padding:14px;margin-top:8px;font-size:13.5px}
+
+footer{background:#1d3a10;color:#dfe9d8;padding:34px 0;font-size:15px}
+footer a{color:#fff;text-decoration:none}
+
+@media (max-width:920px){
+  .products{grid-template-columns:1fr}
+  .modal-wide{grid-template-columns:1fr;max-width:520px}
+  .modal-left{display:none}
+  .h-grid,.addr-grid,.checkout-split{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="topbar"></div>
+
+<header class="site">
+  <div class="wrap nav">
+    <div class="nav-left">
+      <a class="brand" href="index.html">SOLAR <span>DIARY</span>™</a>
+      <a href="index.html" style="font-size:14px;font-weight:700;text-decoration:none;color:var(--muted)">← Back to Home</a>
+    </div>
+    <div class="nav-actions">
+      <div id="userControls">
+        <button class="btn btn-ghost btn-sm" type="button" onclick="openAuthModal('register')">Register / Login</button>
+      </div>
+      <button class="btn btn-primary btn-sm" type="button" onclick="openCheckoutModal()">
+        🛒 Cart <span class="badge" id="cartCount">0</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- STORE HERO -->
+  <div class="store-hero">
+    <div class="wrap">
+      <div class="hero-flex">
+        <div>
+          <div class="eyebrow">Official Solar Diary™ Store</div>
+          <h1 style="font-size:clamp(28px,3.8vw,42px)">Choose Your Solar Diary Edition</h1>
+          <p style="margin:6px 0 0;color:var(--muted)">Quick mobile OTP verification once · Live stock synced · Dispatched via India Post Speed Post / Parcel.</p>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <div id="statusText">
+          <strong>Not logged in:</strong> Verify your mobile number via 6-digit OTP to unlock cart &amp; ordering.
+        </div>
+        <button class="btn btn-orange btn-sm" id="statusActionBtn" type="button" onclick="openAuthModal('register')">Verify Mobile &amp; Register</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRODUCT CATALOG (LOADED DYNAMICALLY FROM GOOGLE SHEETS) -->
+  <section class="catalog">
+    <div class="wrap">
+      <div class="products" id="productsGrid">
+        <p style="color:var(--muted);grid-column:1/-1;text-align:center;padding:40px 0">Loading live editions &amp; stock from Solar Diary™ catalog...</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px">
+    <div><strong>Solar Diary™</strong> · SunGET Solar Infra Pvt. Ltd., Pune, Maharashtra</div>
+    <div>
+      <a href="index.html">Home</a> ·
+      <a href="mailto:solardiaryofficial@gmail.com">solardiaryofficial@gmail.com</a> ·
+      <a href="tel:+917447755770">+91 74477 55770</a>
+    </div>
+  </div>
+</footer>
+
+<!-- =========================================================
+     WIDE HORIZONTAL RECTANGULAR AUTH MODAL (NO ADDRESS YET)
+     ========================================================= -->
+<div class="overlay" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="modal-wide">
+    <!-- Left Brand Panel -->
+    <div class="modal-left">
+      <div>
+        <div class="eyebrow" style="color:#ffd29d">Solar Diary™ Account</div>
+        <h2 id="authSideTitle">Quick Mobile Verification</h2>
+        <p id="authSubtitle">Verify your 10-digit Indian mobile number once with a 6-digit SMS OTP. You will enter your India Post delivery address right before placing your order.</p>
+
+        <ul class="perk-list">
+          <li><span>1</span><div><strong>Instant 6-Digit SMS OTP</strong><br>Sent directly to your mobile number</div></li>
+          <li><span>2</span><div><strong>No Address Needed Now</strong><br>Fill segmented India Post address only at checkout</div></li>
+          <li><span>3</span><div><strong>Live Order &amp; SMS Updates</strong><br>Get instant order confirmation on SMS &amp; Email</div></li>
+        </ul>
+      </div>
+      <div style="font-size:12.5px;color:#cfe2c4;border-top:1px solid rgba(255,255,255,.2);padding-top:12px">
+        Need bulk EPC help? Call +91 74477 55770
+      </div>
+    </div>
+
+    <!-- Right Wide Form Panel -->
+    <div class="modal-right">
+      <button class="close-x" type="button" onclick="closeAuthModal()" aria-label="Close">&times;</button>
+
+      <div class="tabs">
+        <button type="button" class="tab-btn active" id="tabReg" onclick="switchAuthTab('register')">New Registration</button>
+        <button type="button" class="tab-btn" id="tabLog" onclick="switchAuthTab('login')">Existing Login</button>
+      </div>
+
+      <div id="authAlert" class="alert"></div>
+
+      <!-- Step 1: Registration Form (Horizontal 2-Column Layout, No Address) -->
+      <form id="registerForm" class="h-grid" onsubmit="requestOtp(event)">
+        <input type="text" name="website" style="display:none" tabindex="-1" autocomplete="off">
+        <label>Full Name *
+          <input type="text" id="regName" required placeholder="e.g. Rahul Patil">
+        </label>
+        <label>Mobile Number (10 digits) *
+          <input type="tel" id="regPhone" required pattern="[0-9]{10}" maxlength="10" placeholder="9876543210">
+        </label>
+        <label>Email Address *
+          <input type="email" id="regEmail" required placeholder="rahul@example.com">
+        </label>
+        <label>Account Type *
+          <select id="regRole">
+            <option value="Rooftop solar owner">Rooftop solar owner</option>
+            <option value="Installer / EPC">Installer / EPC</option>
+            <option value="DISCOM / agency">DISCOM / agency</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
+        <label class="h-span-2">Create Password (min 6 characters) *
+          <input type="password" id="regPass" required minlength="6" placeholder="Choose a secure password">
+        </label>
+        <div class="h-span-2" style="margin-top:4px">
+          <button type="submit" class="btn btn-primary" id="sendOtpBtn" style="width:100%">Send 6-Digit Mobile OTP →</button>
+        </div>
+      </form>
+
+      <!-- Step 2: 6-Digit OTP Verification Form -->
+      <form id="otpVerifyForm" class="h-grid" style="display:none" onsubmit="verifyOtpAndRegister(event)">
+        <div class="h-span-2" style="background:var(--mint);padding:14px;border-radius:12px;color:var(--green-d);font-size:14.5px">
+          We sent a 6-digit verification code via SMS to <strong id="otpPhoneDisplay"></strong>. Enter it below to activate your account:
+        </div>
+        <label class="h-span-2">Enter 6-Digit OTP *
+          <input type="text" id="regOtpInput" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric"
+                 placeholder="• • • • • •" style="font-size:26px;letter-spacing:10px;text-align:center;font-weight:900">
+        </label>
+        <div class="h-span-2">
+          <button type="submit" class="btn btn-orange" id="verifyOtpBtn" style="width:100%">Verify OTP &amp; Complete Registration</button>
+        </div>
+        <div class="h-span-2" style="display:flex;justify-content:space-between;font-size:13.5px;margin-top:4px">
+          <a href="javascript:void(0)" onclick="backToRegForm()">← Change Mobile Number</a>
+          <a href="javascript:void(0)" onclick="requestOtp(event)">Resend OTP</a>
+        </div>
+      </form>
+
+      <!-- Existing User Login Form -->
+      <form id="loginForm" class="h-grid" style="display:none" onsubmit="submitLogin(event)">
+        <input type="text" name="website" style="display:none" tabindex="-1" autocomplete="off">
+        <label class="h-span-2">Registered Email or 10-Digit Mobile *
+          <input type="text" id="logId" required placeholder="rahul@example.com or 9876543210">
+        </label>
+        <label class="h-span-2">Password *
+          <input type="password" id="logPass" required placeholder="Enter your password">
+        </label>
+        <div class="h-span-2" style="margin-top:4px">
+          <button type="submit" class="btn btn-primary" id="logSubmitBtn" style="width:100%">Login to Account →</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     CHECKOUT MODAL WITH SEGMENTED INDIA POST ADDRESS FIELDS
+     ========================================================= -->
+<div class="overlay" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+  <div class="checkout-modal">
+    <button class="close-x" type="button" onclick="closeCheckoutModal()" aria-label="Close">&times;</button>
+    <div class="eyebrow">Step 2 · India Post Doorstep Delivery</div>
+    <h2 id="checkoutTitle" style="font-size:26px">Review Cart &amp; Enter India Post Delivery Address</h2>
+
+    <div class="checkout-split">
+      <!-- Left: Cart Items Summary -->
+      <div class="cart-box">
+        <div>
+          <h3 style="font-size:18px;color:var(--green-d);margin-bottom:8px">Order Summary</h3>
+          <div id="cartItemsList"></div>
+        </div>
+        <div style="border-top:2px solid var(--line);padding-top:14px;margin-top:16px">
+          <div style="display:flex;justify-content:space-between;font-size:20px;font-weight:900">
+            <span>Total Payable:</span>
+            <span style="color:var(--green-d)">₹<span id="cartTotal">0</span></span>
+          </div>
+          <small style="color:var(--muted)">Inclusive of GST &amp; India Post Speed Post / Parcel charges</small>
+        </div>
+      </div>
+
+      <!-- Right: India Post Required Address Elements -->
+      <div id="checkoutFormWrapper">
+        <div id="orderAlert" class="alert"></div>
+
+        <form id="orderForm" onsubmit="submitOrder(event)">
+          <div class="addr-section-title">Recipient &amp; India Post Address Details</div>
+          <div class="addr-grid">
+            <label>Recipient Full Name *
+              <input type="text" id="addrName" required placeholder="Name of person / firm">
+            </label>
+            <label>C/o, S/o, D/o, W/o (Optional)
+              <input type="text" id="addrCareOf" placeholder="e.g. S/o Suresh Patil">
+            </label>
+            <label>Recipient Mobile Number (10 digits) *
+              <input type="tel" id="addrMobile" required pattern="[0-9]{10}" maxlength="10" placeholder="9876543210">
+            </label>
+            <label>House / Flat / Building &amp; Floor *
+              <input type="text" id="addrHouse" required placeholder="e.g. Flat 302, Sai Krupa Apt, 3rd Floor">
+            </label>
+            <label>Street / Road / Lane *
+              <input type="text" id="addrStreet" required placeholder="e.g. Sinhagad Road, Lane No. 4">
+            </label>
+            <label>Landmark (Optional)
+              <input type="text" id="addrLandmark" placeholder="e.g. Near Zeal Chowk / Maruti Temple">
+            </label>
+            <label>Area / Locality / Sector *
+              <input type="text" id="addrArea" required placeholder="e.g. Narhe / Sector 12">
+            </label>
+            <label>Village / Town / City *
+              <input type="text" id="addrCity" required placeholder="e.g. Pune">
+            </label>
+            <label>Post Office (PO) *
+              <input type="text" id="addrPostOffice" required placeholder="e.g. Dhayari / Narhe PO">
+            </label>
+            <label>District *
+              <input type="text" id="addrDistrict" required placeholder="e.g. Pune">
+            </label>
+            <label>State / UT *
+              <select id="addrState" required>
+                <option value="">Select State / UT</option>
+                <option value="Maharashtra">Maharashtra</option>
+                <option value="Gujarat">Gujarat</option>
+                <option value="Karnataka">Karnataka</option>
+                <option value="Tamil Nadu">Tamil Nadu</option>
+                <option value="Telangana">Telangana</option>
+                <option value="Andhra Pradesh">Andhra Pradesh</option>
+                <option value="Kerala">Kerala</option>
+                <option value="Madhya Pradesh">Madhya Pradesh</option>
+                <option value="Rajasthan">Rajasthan</option>
+                <option value="Uttar Pradesh">Uttar Pradesh</option>
+                <option value="Delhi">Delhi</option>
+                <option value="West Bengal">West Bengal</option>
+                <option value="Punjab">Punjab</option>
+                <option value="Haryana">Haryana</option>
+                <option value="Bihar">Bihar</option>
+                <option value="Odisha">Odisha</option>
+                <option value="Assam">Assam</option>
+                <option value="Chhattisgarh">Chhattisgarh</option>
+                <option value="Jharkhand">Jharkhand</option>
+                <option value="Uttarakhand">Uttarakhand</option>
+                <option value="Himachal Pradesh">Himachal Pradesh</option>
+                <option value="Goa">Goa</option>
+                <option value="Jammu & Kashmir">Jammu &amp; Kashmir</option>
+                <option value="Other UT">Other Union Territory</option>
+              </select>
+            </label>
+            <label>6-Digit PIN Code *
+              <input type="text" id="addrPin" required pattern="[1-9][0-9]{5}" maxlength="6" placeholder="411041">
+            </label>
+          </div>
+
+          <div class="addr-section-title" style="margin-top:18px">Payment Details</div>
+          <div class="addr-grid">
+            <label>Payment Method *
+              <select id="ordPayMethod" onchange="toggleUpiBox()">
+                <option value="UPI">UPI Transfer (GPay / PhonePe / Paytm)</option>
+                <option value="COD">Cash on Delivery (India Post VPP/COD)</option>
+              </select>
+            </label>
+            <div id="upiDetails" class="upi-box" style="margin-top:0">
+              <strong>UPI ID:</strong> <code>solardiary@upi</code> · Pay <strong>₹<span id="upiAmt">0</span></strong>
+              <input type="text" id="ordUtr" placeholder="Enter 12-digit UPI Ref / UTR" required style="margin-top:6px;background:#fff">
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-orange" id="placeOrderBtn" style="width:100%;margin-top:18px;min-height:48px;font-size:16px">
+            Confirm Address &amp; Place Order →
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= CONFIGURATION ================= */
+// Paste your latest deployed Google Apps Script Web App URL (/exec) below:
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzA2PERpetCIUSZ1_o_jMpel-BKlHj_3ih-gt_QkI6oz93bABSAEqftGh6J3BCHhhX2PA/exec';
+const TOKEN = 'SD-j39JOwYI3AsUl4jdPqFto-46';
+
+/* ================= STATE (100% LIVE FROM GOOGLE SHEETS) ================= */
+let productsCatalog = [];
+let currentUser = JSON.parse(localStorage.getItem('sd_user') || 'null');
+let cart = JSON.parse(localStorage.getItem('sd_cart') || '[]');
+let pendingProduct = null;
+
+/* ================= REALISTIC SVG ILLUSTRATIONS ================= */
+function getProductVisualHtml(p) {
+  if (p.imageUrl) {
+    return `<img src="${esc(p.imageUrl)}" alt="${esc(p.title)}" loading="lazy">`;
+  }
+  if (p.visualType === 'diary-bundle') {
+    return `
+      <svg viewBox="0 0 280 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Back stacked diaries -->
+        <rect x="64" y="20" width="110" height="142" rx="8" fill="#2E5C18" stroke="#1d3a10" stroke-width="2"/>
+        <rect x="76" y="26" width="110" height="142" rx="8" fill="#3F7A22" stroke="#2E5C18" stroke-width="2"/>
+        <!-- Front Hero Diary -->
+        <rect x="88" y="32" width="114" height="140" rx="8" fill="#FFFDF8" stroke="#2E5C18" stroke-width="2.5"/>
+        <rect x="88" y="32" width="16" height="140" rx="4" fill="#2E5C18"/>
+        <rect x="114" y="48" width="76" height="24" rx="4" fill="#EEF3E8"/>
+        <circle cx="152" cy="96" r="18" fill="#EE8A1A"/>
+        <circle cx="152" cy="96" r="11" fill="#FFD29D"/>
+        <rect x="116" y="126" width="72" height="7" rx="3.5" fill="#2E5C18"/>
+        <rect x="124" y="138" width="56" height="5" rx="2.5" fill="#6BA745"/>
+        <!-- 10x Badge -->
+        <circle cx="206" cy="44" r="22" fill="#EE8A1A" stroke="#fff" stroke-width="2.5"/>
+        <text x="206" y="49" text-anchor="middle" fill="#fff" font-family="Lato,sans-serif" font-weight="900" font-size="13">10x</text>
+      </svg>`;
+  }
+  if (p.visualType === 'diary-combo') {
+    return `
+      <svg viewBox="0 0 280 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Safety Wall Chart behind -->
+        <rect x="126" y="18" width="104" height="134" rx="6" fill="#FFFFFF" stroke="#EE8A1A" stroke-width="2.5"/>
+        <rect x="136" y="28" width="84" height="16" rx="3" fill="#FFF5E6"/>
+        <rect x="136" y="52" width="38" height="28" rx="3" fill="#EEF3E8" stroke="#6BA745"/>
+        <rect x="182" y="52" width="38" height="28" rx="3" fill="#EEF3E8" stroke="#6BA745"/>
+        <rect x="136" y="88" width="84" height="6" rx="3" fill="#B9CDAB"/>
+        <rect x="136" y="100" width="68" height="6" rx="3" fill="#B9CDAB"/>
+        <rect x="136" y="112" width="76" height="6" rx="3" fill="#B9CDAB"/>
+        <!-- Foreground Hardcover Diary -->
+        <rect x="52" y="30" width="108" height="136" rx="8" fill="#2E5C18" stroke="#1d3a10" stroke-width="2"/>
+        <rect x="52" y="30" width="14" height="136" rx="3" fill="#1d3a10"/>
+        <circle cx="112" cy="78" r="19" fill="#EE8A1A"/>
+        <path d="M112 52V56M112 100V104M86 78H90M134 78H138M94 60L97 63M127 93L130 96M130 60L127 63M97 93L94 96" stroke="#FFD29D" stroke-width="2.5" stroke-linecap="round"/>
+        <rect x="78" y="110" width="68" height="8" rx="4" fill="#FFFFFF"/>
+        <rect x="86" y="124" width="52" height="5" rx="2.5" fill="#B9CDAB"/>
+        <rect x="148" y="30" width="4" height="136" fill="#EE8A1A"/>
+      </svg>`;
+  }
+  // Default: diary-classic
+  return `
+    <svg viewBox="0 0 280 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Diary Shadow & Pages -->
+      <rect x="84" y="20" width="118" height="144" rx="10" fill="#DCE7D3"/>
+      <rect x="80" y="16" width="118" height="144" rx="10" fill="#FFFDF8" stroke="#2E5C18" stroke-width="2.5"/>
+      <!-- Green Cloth Spine -->
+      <rect x="80" y="16" width="18" height="144" rx="5" fill="#2E5C18"/>
+      <!-- Elastic Bookmark Band -->
+      <rect x="184" y="16" width="5" height="144" fill="#EE8A1A"/>
+      <!-- Sun Emblem & Solar Grid Graphic -->
+      <circle cx="144" cy="64" r="20" fill="#EE8A1A"/>
+      <circle cx="144" cy="64" r="12" fill="#FFE0B2"/>
+      <!-- Solar Panel Grid Icon -->
+      <rect x="116" y="94" width="56" height="26" rx="4" fill="#2E5C18"/>
+      <line x1="134" y1="94" x2="134" y2="120" stroke="#6BA745" stroke-width="1.5"/>
+      <line x1="154" y1="94" x2="154" y2="120" stroke="#6BA745" stroke-width="1.5"/>
+      <line x1="116" y1="107" x2="172" y2="107" stroke="#6BA745" stroke-width="1.5"/>
+      <!-- Title Lines -->
+      <rect x="112" y="128" width="64" height="7" rx="3.5" fill="#2E5C18"/>
+      <rect x="122" y="140" width="44" height="5" rx="2.5" fill="#6BA745"/>
+    </svg>`;
+}
+
+/* ================= INIT & 100% LIVE SHEET PRODUCTS ================= */
+async function init() {
+  renderUserState();
+  renderCart();
+  await loadProductsFromSheet();
+}
+
+async function loadProductsFromSheet() {
+  const grid = document.getElementById('productsGrid');
+  grid.innerHTML = `
+    <div style="grid-column:1/-1;text-align:center;padding:48px 20px;background:#fff;border:2px dashed var(--line);border-radius:18px">
+      <strong style="color:var(--green-d);font-size:18px">Syncing live catalog &amp; stock from Google Sheets...</strong>
+      <p style="color:var(--muted);margin:6px 0 0;font-size:14.5px">Fetching real-time prices and inventory from the Products tab.</p>
+    </div>`;
+
+  if (!SCRIPT_URL || SCRIPT_URL.startsWith('PASTE_')) {
+    grid.innerHTML = `
+      <div style="grid-column:1/-1;padding:28px;background:#fdeaea;border:2px solid #f5c2c2;border-radius:16px;color:#8a1919">
+        <strong>Action Required:</strong> Paste your deployed Google Apps Script Web App URL (ending in <code>/exec</code>) into <code>SCRIPT_URL</code> inside <code>store.html</code>.
+      </div>`;
+    return;
+  }
+
+  try {
+    // Cache-busting timestamp ensures browser never serves stale stock or old prices
+    const res = await fetch(`${SCRIPT_URL}?action=products&t=${Date.now()}`, { cache: 'no-store' });
+    const data = await res.json();
+
+    if (data.status === 'ok' && Array.isArray(data.products)) {
+      productsCatalog = data.products;
+      if (productsCatalog.length === 0) {
+        grid.innerHTML = `<p style="grid-column:1/-1;text-align:center;color:var(--muted)">No active products found in the <code>Products</code> tab (check column K = YES).</p>`;
+      } else {
+        renderProducts(productsCatalog);
+      }
+    } else {
+      throw new Error(data.message || 'Invalid response from Google Apps Script');
+    }
+  } catch (err) {
+    grid.innerHTML = `
+      <div style="grid-column:1/-1;padding:28px;background:#fdeaea;border:2px solid #f5c2c2;border-radius:16px;color:#8a1919">
+        <strong>Could not load live products from Google Sheets:</strong> ${esc(err.message)}<br><br>
+        <small><strong>Fix:</strong> In Google Apps Script, click <b>Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy</b>, and ensure "Who has access" is set to <b>Anyone</b>.</small>
+      </div>`;
+  }
+}
+
+function renderProducts(list) {
+  const grid = document.getElementById('productsGrid');
+  grid.innerHTML = list.map(p => {
+    const outOfStock = p.stock <= 0;
+    const lowStock = p.stock > 0 && p.stock <= 15;
+    const stockBadge = outOfStock
+      ? `<span class="stock-pill stock-out">Out of Stock</span>`
+      : lowStock
+        ? `<span class="stock-pill stock-low">Only ${p.stock} left</span>`
+        : `<span class="stock-pill stock-in">In Stock (${p.stock})</span>`;
+
+    const langOptions = p.languages.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+
+    return `
+      <article class="p-card">
+        <div>
+          <div class="p-top-row">
+            <span class="p-tag">${esc(p.badge || 'Edition')}</span>
+            ${stockBadge}
+          </div>
+          <div class="p-visual">${getProductVisualHtml(p)}</div>
+          <h3 class="p-title">${esc(p.title)}</h3>
+          <p class="p-desc">${esc(p.description)}</p>
+          <label>Choose Edition Language:
+            <select id="lang-${esc(p.id)}" ${outOfStock ? 'disabled' : ''}>
+              ${langOptions}
+            </select>
+          </label>
+        </div>
+        <div class="p-footer">
+          <div class="p-price">₹${p.price.toLocaleString('en-IN')} <small>${esc(p.priceNote)}</small></div>
+          <button class="btn btn-primary" style="width:100%" ${outOfStock ? 'disabled' : ''}
+            onclick="handleAddToCart('${esc(p.id)}')">
+            ${outOfStock ? 'Currently Out of Stock' : 'Add to Cart'}
+          </button>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function renderUserState() {
+  const navBox = document.getElementById('userControls');
+  const statusText = document.getElementById('statusText');
+  const statusBtn = document.getElementById('statusActionBtn');
+
+  if (currentUser) {
+    navBox.innerHTML = `
+      <span style="font-size:14px;font-weight:700;color:var(--green-d)">✓ ${esc(currentUser.name.split(' ')[0])}</span>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="logout()">Logout</button>
+    `;
+    statusText.innerHTML = `<strong>Verified Buyer:</strong> ${esc(currentUser.name)} (+91 ${esc(currentUser.phone)}) · ID: <code>${esc(currentUser.userId)}</code>`;
+    statusBtn.style.display = 'none';
+  } else {
+    navBox.innerHTML = `<button class="btn btn-ghost btn-sm" type="button" onclick="openAuthModal('register')">Register / Login</button>`;
+    statusText.innerHTML = `<strong>Not logged in:</strong> Verify your mobile number via 6-digit OTP to unlock cart &amp; ordering.`;
+    statusBtn.style.display = 'inline-flex';
+  }
+}
+
+/* ================= HORIZONTAL WIDE AUTH MODAL ================= */
+function openAuthModal(tab = 'register', customMsg = '') {
+  switchAuthTab(tab);
+  document.getElementById('authSubtitle').textContent =
+    customMsg || 'Verify your 10-digit Indian mobile number once with a 6-digit SMS OTP. You will enter your India Post delivery address right before placing your order.';
+  document.getElementById('authAlert').className = 'alert';
+  document.getElementById('authModal').classList.add('open');
+}
+
+function closeAuthModal() {
+  document.getElementById('authModal').classList.remove('open');
+}
+
+function switchAuthTab(tab) {
+  const isReg = tab === 'register';
+  document.getElementById('tabReg').classList.toggle('active', isReg);
+  document.getElementById('tabLog').classList.toggle('active', !isReg);
+  document.getElementById('registerForm').style.display = isReg ? 'grid' : 'none';
+  document.getElementById('otpVerifyForm').style.display = 'none';
+  document.getElementById('loginForm').style.display = isReg ? 'none' : 'grid';
+  document.getElementById('authSideTitle').textContent = isReg ? 'Quick Mobile Verification' : 'Welcome Back';
+  document.getElementById('authAlert').className = 'alert';
+}
+
+/* Step 1: Request 6-Digit SMS OTP */
+async function requestOtp(e) {
+  if (e) e.preventDefault();
+  const btn = document.getElementById('sendOtpBtn');
+  const phone = document.getElementById('regPhone').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+
+  if (!/^[0-9]{10}$/.test(phone)) {
+    showAlert('authAlert', 'Please enter a valid 10-digit mobile number.', 'err');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Sending 6-Digit OTP...';
+
+  const payload = new URLSearchParams({
+    action: 'send_otp',
+    token: TOKEN,
+    phone: phone,
+    email: email
+  });
+
+  try {
+    const res = await fetch(SCRIPT_URL, { method: 'POST', body: payload });
+    const data = await res.json();
+    if (data.status === 'ok') {
+      document.getElementById('registerForm').style.display = 'none';
+      document.getElementById('otpVerifyForm').style.display = 'grid';
+      document.getElementById('otpPhoneDisplay').textContent = '+91 ' + phone;
+      document.getElementById('regOtpInput').value = '';
+      showAlert('authAlert', data.message, 'ok');
+    } else {
+      showAlert('authAlert', data.message || 'Could not send OTP.', 'err');
+    }
+  } catch (err) {
+    showAlert('authAlert', 'Network error while sending OTP. Check SCRIPT_URL.', 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Send 6-Digit Mobile OTP →';
+  }
+}
+
+/* Step 2: Verify OTP & Register (No address taken here) */
+async function verifyOtpAndRegister(e) {
+  e.preventDefault();
+  const btn = document.getElementById('verifyOtpBtn');
+  btn.disabled = true;
+  btn.textContent = 'Verifying OTP...';
+
+  const payload = new URLSearchParams({
+    action: 'register_verified',
+    token: TOKEN,
+    otp: document.getElementById('regOtpInput').value.trim(),
+    name: document.getElementById('regName').value,
+    phone: document.getElementById('regPhone').value,
+    email: document.getElementById('regEmail').value,
+    role: document.getElementById('regRole').value,
+    password: document.getElementById('regPass').value
+  });
+
+  try {
+    const res = await fetch(SCRIPT_URL, { method: 'POST', body: payload });
+    const data = await res.json();
+    if (data.status === 'ok') {
+      document.getElementById('otpVerifyForm').style.display = 'none';
+      document.getElementById('registerForm').style.display = 'grid';
+      onAuthSuccess(data.user);
+    } else {
+      showAlert('authAlert', data.message || 'OTP verification failed.', 'err');
+    }
+  } catch (err) {
+    showAlert('authAlert', 'Network error during verification.', 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Verify OTP & Complete Registration';
+  }
+}
+
+function backToRegForm() {
+  document.getElementById('otpVerifyForm').style.display = 'none';
+  document.getElementById('registerForm').style.display = 'grid';
+  document.getElementById('authAlert').className = 'alert';
+}
+
+/* Existing Login */
+async function submitLogin(e) {
+  e.preventDefault();
+  const btn = document.getElementById('logSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Logging in...';
+
+  const payload = new URLSearchParams({
+    action: 'login',
+    token: TOKEN,
+    loginId: document.getElementById('logId').value,
+    password: document.getElementById('logPass').value
+  });
+
+  try {
+    const res = await fetch(SCRIPT_URL, { method: 'POST', body: payload });
+    const data = await res.json();
+    if (data.status === 'ok') {
+      onAuthSuccess(data.user);
+    } else {
+      showAlert('authAlert', data.message || 'Invalid credentials.', 'err');
+    }
+  } catch (err) {
+    showAlert('authAlert', 'Network error while logging in.', 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Login to Account →';
+  }
+}
+
+function onAuthSuccess(user) {
+  currentUser = user;
+  localStorage.setItem('sd_user', JSON.stringify(user));
+  renderUserState();
+  closeAuthModal();
+
+  if (pendingProduct) {
+    addItemToCart(pendingProduct);
+    pendingProduct = null;
+    openCheckoutModal();
+  }
+}
+
+function logout() {
+  currentUser = null;
+  localStorage.removeItem('sd_user');
+  renderUserState();
+}
+
+/* ================= CART & STOCK-AWARE ADDITION ================= */
+function handleAddToCart(productId) {
+  const prod = productsCatalog.find(p => p.id === productId);
+  if (!prod || prod.stock <= 0) return;
+
+  const lang = document.getElementById(`lang-${productId}`).value;
+  const item = {
+    cartKey: `${prod.id}-${lang}`,
+    productId: prod.id,
+    name: `${prod.title} (${lang})`,
+    price: prod.price,
+    maxStock: prod.stock
+  };
+
+  if (!currentUser) {
+    pendingProduct = item;
+    openAuthModal('register', `Verify your mobile number once via OTP to add "${item.name}" to your cart.`);
+    return;
+  }
+
+  addItemToCart(item);
+  openCheckoutModal();
+}
+
+function addItemToCart(item) {
+  const existing = cart.find(c => c.cartKey === item.cartKey);
+  if (existing) {
+    if (existing.qty >= item.maxStock) {
+      alert(`Only ${item.maxStock} units available in stock.`);
+      return;
+    }
+    existing.qty += 1;
+  } else {
+    cart.push({ ...item, qty: 1 });
+  }
+  saveCart();
+}
+
+function updateQty(index, delta) {
+  const item = cart[index];
+  if (delta > 0 && item.qty >= item.maxStock) {
+    alert(`Maximum available stock (${item.maxStock}) reached.`);
+    return;
+  }
+  item.qty += delta;
+  if (item.qty <= 0) cart.splice(index, 1);
+  saveCart();
+}
+
+function saveCart() {
+  localStorage.setItem('sd_cart', JSON.stringify(cart));
+  renderCart();
+}
+
+function renderCart() {
+  const list = document.getElementById('cartItemsList');
+  const countBadge = document.getElementById('cartCount');
+  const formWrapper = document.getElementById('checkoutFormWrapper');
+
+  const totalItems = cart.reduce((sum, i) => sum + i.qty, 0);
+  countBadge.textContent = totalItems;
+
+  if (cart.length === 0) {
+    list.innerHTML = `<p style="color:var(--muted);padding:24px 0;text-align:center">Your cart is empty. Add a Solar Diary edition first.</p>`;
+    document.getElementById('cartTotal').textContent = '0';
+    formWrapper.style.opacity = '0.5';
+    formWrapper.style.pointerEvents = 'none';
+    return;
+  }
+
+  formWrapper.style.opacity = '1';
+  formWrapper.style.pointerEvents = 'auto';
+
+  let total = 0;
+  list.innerHTML = cart.map((item, idx) => {
+    total += item.price * item.qty;
+    return `
+      <div class="cart-item">
+        <div>
+          <strong style="font-size:14.5px">${esc(item.name)}</strong><br>
+          <small style="color:var(--muted)">₹${item.price} × ${item.qty} = ₹${item.price * item.qty}</small>
+        </div>
+        <div class="qty-box">
+          <button class="qty-btn" type="button" onclick="updateQty(${idx}, -1)">−</button>
+          <strong>${item.qty}</strong>
+          <button class="qty-btn" type="button" onclick="updateQty(${idx}, 1)">+</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('cartTotal').textContent = total.toLocaleString('en-IN');
+  document.getElementById('upiAmt').textContent = total.toLocaleString('en-IN');
+}
+
+function openCheckoutModal() {
+  if (!currentUser) {
+    openAuthModal('register', 'Please verify your mobile number via OTP or log in first.');
+    return;
+  }
+  // Pre-fill recipient name and mobile from verified profile
+  if (!document.getElementById('addrName').value) {
+    document.getElementById('addrName').value = currentUser.name || '';
+  }
+  if (!document.getElementById('addrMobile').value) {
+    document.getElementById('addrMobile').value = currentUser.phone || '';
+  }
+  document.getElementById('orderAlert').className = 'alert';
+  document.getElementById('checkoutModal').classList.add('open');
+}
+
+function closeCheckoutModal() {
+  document.getElementById('checkoutModal').classList.remove('open');
+}
+
+function toggleUpiBox() {
+  const isUpi = document.getElementById('ordPayMethod').value === 'UPI';
+  document.getElementById('upiDetails').style.display = isUpi ? 'block' : 'none';
+  document.getElementById('ordUtr').required = isUpi;
+}
+
+/* ================= SUBMIT ORDER WITH INDIA POST SEGMENTED ADDRESS ================= */
+async function submitOrder(e) {
+  e.preventDefault();
+  if (!currentUser || cart.length === 0) return;
+
+  const btn = document.getElementById('placeOrderBtn');
+  btn.disabled = true;
+  btn.textContent = 'Verifying Stock & Placing Order...';
+
+  const itemsSummary = cart.map(i => `${i.name} x${i.qty} (₹${i.price * i.qty})`).join('; ');
+  const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const payMethod = document.getElementById('ordPayMethod').value;
+  const utr = payMethod === 'UPI' ? document.getElementById('ordUtr').value.trim() : 'COD';
+
+  const payload = new URLSearchParams({
+    action: 'order',
+    token: TOKEN,
+    userId: currentUser.userId,
+    email: currentUser.email,
+    recipientName: document.getElementById('addrName').value.trim(),
+    careOf: document.getElementById('addrCareOf').value.trim(),
+    recipientMobile: document.getElementById('addrMobile').value.trim(),
+    houseBuilding: document.getElementById('addrHouse').value.trim(),
+    streetLane: document.getElementById('addrStreet').value.trim(),
+    landmark: document.getElementById('addrLandmark').value.trim(),
+    areaLocality: document.getElementById('addrArea').value.trim(),
+    cityTown: document.getElementById('addrCity').value.trim(),
+    postOffice: document.getElementById('addrPostOffice').value.trim(),
+    district: document.getElementById('addrDistrict').value.trim(),
+    state: document.getElementById('addrState').value,
+    pincode: document.getElementById('addrPin').value.trim(),
+    itemsJson: JSON.stringify(cart.map(i => ({ productId: i.productId, qty: i.qty }))),
+    items: itemsSummary,
+    total: String(total),
+    payMethod: payMethod,
+    utr: utr
+  });
+
+  try {
+    const res = await fetch(SCRIPT_URL, { method: 'POST', body: payload });
+    const data = await res.json();
+    if (data.status === 'ok') {
+      cart = [];
+      saveCart();
+      await loadProductsFromSheet(); // Refresh live stock numbers immediately
+      showAlert('orderAlert', `Order Confirmed! Order ID: ${data.orderId}. SMS & Email receipt sent.`, 'ok');
+      document.getElementById('orderForm').reset();
+    } else {
+      showAlert('orderAlert', data.message || 'Could not place order.', 'err');
+    }
+  } catch (err) {
+    showAlert('orderAlert', 'Network error while placing order. Please try again.', 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Confirm Address & Place Order →';
+  }
+}
+
+/* ================= HELPERS ================= */
+function showAlert(elId, msg, type) {
+  const el = document.getElementById(elId);
+  el.textContent = msg;
+  el.className = `alert ${type}`;
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+init();
+</script>
+</body>
+</html>
