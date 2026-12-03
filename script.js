@@ -5,8 +5,8 @@
   document.getElementById('yr').textContent=new Date().getFullYear();
   var f=document.getElementById('enquiry'), out=document.getElementById('form-msg');
 
-  /* ---- Lead capture settings (must match Code.gs) ---- */
-  var ENDPOINT='https://script.google.com/macros/s/AKfycbwhCUmlMMKg08Iq53iKGDCfNJqZP4H935eDtBlmDl32JtjRCkFNzHMqcHX2cOZZfXxE/exec';   /* the https://script.google.com/macros/s/.../exec link */
+  /* ---- ONE backend for the whole site (same URL + TOKEN as store.js; enquiries land in the "Leads" tab) ---- */
+  var ENDPOINT='https://script.google.com/macros/s/AKfycbzA2PERpetCIUSZ1_o_jMpel-BKlHj_3ih-gt_QkI6oz93bABSAEqftGh6J3BCHhhX2PA/exec';
   var TOKEN='SD-j39JOwYI3AsUl4jdPqFto-46';           /* same value as CONFIG.TOKEN in Code.gs */
   var loadedAt=Date.now(), sending=false, lastSent=0;
 
@@ -89,20 +89,25 @@
     if(pc&&!validPin(pc)){out.textContent='Please enter a valid 6-digit pincode, or leave it blank.';return;}
     if(Date.now()-lastSent<30000){out.textContent='Please wait a few seconds before sending again.';return;}
 
-    if(ENDPOINT.indexOf('PASTE_')===0){mailFallback(d);return;}  /* endpoint not configured yet */
-
     var btn=f.querySelector('button[type=submit]');
     sending=true; btn.disabled=true; out.textContent='Sending\u2026';
     var payload=new URLSearchParams();
     d.forEach(function(v,k){payload.append(k,v);});
+    payload.append('action','lead');
     payload.append('token',TOKEN);
     payload.append('elapsed',String(Date.now()-loadedAt));
     payload.append('page',location.href);
 
-    fetch(ENDPOINT,{method:'POST',mode:'no-cors',body:payload})
-      .then(function(){
-        lastSent=Date.now(); f.reset(); pinMsg('');
-        out.textContent=okEmail?'Thank you! We have received your enquiry. A confirmation email is on its way, and we will contact you soon.':'Thank you! We have received your enquiry and will contact you soon.';
+    /* simple POST (no custom headers) so the browser needs no pre-flight, and we can read the real result */
+    fetch(ENDPOINT,{method:'POST',body:payload})
+      .then(function(r){return r.json();})
+      .then(function(j){
+        if(j&&j.status==='ok'){
+          lastSent=Date.now(); f.reset(); pinMsg('');
+          out.textContent=okEmail?'Thank you! We have received your enquiry. A confirmation email is on its way, and we will contact you soon.':'Thank you! We have received your enquiry and will contact you soon.';
+        } else {
+          out.textContent=(j&&j.message)||'Could not send your enquiry. Please try again.';
+        }
       })
       .catch(function(){
         out.textContent='Could not send online. Your email app should open instead.';

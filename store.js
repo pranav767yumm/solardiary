@@ -1,333 +1,552 @@
 (function () {
   'use strict';
 
-  /* ---- Settings: paste the URL of the STORE Apps Script web app (store.gs), not the lead-form one ---- */
-  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbzA2PERpetCIUSZ1_o_jMpel-BKlHj_3ih-gt_QkI6oz93bABSAEqftGh6J3BCHhhX2PA/exec';   /* https://script.google.com/macros/s/.../exec */
-  /* Text shown on the product cards (prices come from the server, so they can never be tampered with) */
-  var CONTENT = {
-    diary: {
-      icon: '📔', tag: 'The printed Solar Diary, shipped to your door.',
-      points: ['Daily generation & cleaning log', 'Bill and maintenance notes', 'Made for rooftop solar owners', 'Delivered across India']
-    },
-    subscription: {
-      icon: '📱', tag: 'Full Solar Diary app access for one year.',
-      points: ['1-year plan (365 days)', 'App username & password sent instantly', 'Track generation, savings & service', 'Renew any time, days are added']
-    },
-    bundle: {
-      icon: '🎁', tag: 'The diary and a year of the app, together.',
-      points: ['Printed Solar Diary delivered', '1-year app subscription included', 'App login sent right after payment', 'Best value']
-    }
-  };
-  var FALLBACK = [
-    { id: 'diary', name: 'Solar Diary (printed)', price: 499, ships: true, subscription: false, maxQty: 5 },
-    { id: 'subscription', name: 'Solar Diary App – 1 Year', price: 999, ships: false, subscription: true, maxQty: 1 },
-    { id: 'bundle', name: 'Diary + 1-Year App Bundle', price: 1299, ships: true, subscription: true, maxQty: 1 }
-  ];
+  /* ---- Settings: same web-app URL and TOKEN as script.js (one backend for the whole site) ---- */
+  var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzA2PERpetCIUSZ1_o_jMpel-BKlHj_3ih-gt_QkI6oz93bABSAEqftGh6J3BCHhhX2PA/exec';
+  var TOKEN = 'SD-j39JOwYI3AsUl4jdPqFto-46';
+  var MAX_QTY = 20;
+
+  var STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana',
+    'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya',
+    'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura',
+    'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh',
+    'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry'];
 
   var $ = function (id) { return document.getElementById(id); };
-  var state = { token: load('sd_token'), user: null, products: FALLBACK, shipping: 0, resumeBuy: null, phone: '', order: null };
-
-  function load(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
-  function save(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} }
-  function inr(n) { return '₹' + String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function find(id) { return state.products.filter(function (p) { return p.id === id; })[0]; }
-
-  /* ---- API (POST text/plain keeps it a "simple" request, so the browser sends no CORS pre-flight) ---- */
-  function api(action, data) {
-    if (ENDPOINT.indexOf('PASTE_') === 0) return Promise.resolve({ ok: false, error: 'The store is not connected yet (ENDPOINT is not set in store.js).' });
-    var body = JSON.stringify(Object.assign({ action: action, token: state.token }, data || {}));
-    return fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body })
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        if (j && j.code === 'session') { state.token = ''; state.user = null; save('sd_token', ''); renderAuth(); }
-        return j;
-      })
-      .catch(function () { return { ok: false, error: 'Network problem. Please check your internet and try again.' }; });
-  }
-
-  /* ---- modal helpers ---- */
-  function open(id) { $(id).hidden = false; document.body.style.overflow = 'hidden'; }
-  function close(id) { $(id).hidden = true; if (!document.querySelector('.overlay:not([hidden])')) document.body.style.overflow = ''; }
-  document.querySelectorAll('[data-close]').forEach(function (b) {
-    b.addEventListener('click', function () { close(b.closest('.overlay').id); });
-  });
-  document.querySelectorAll('.overlay').forEach(function (o) {
-    o.addEventListener('mousedown', function (e) { if (e.target === o) close(o.id); });
-  });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') document.querySelectorAll('.overlay:not([hidden])').forEach(function (o) { close(o.id); });
-  });
-  function setMsg(id, text, good) { var m = $(id); m.textContent = text || ''; m.className = 'msg' + (good ? ' good' : ''); }
-  function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = label; }
-
-  /* =============================  PRODUCTS  ============================= */
-  function renderProducts() {
-    var box = $('products'); box.textContent = '';
-    var sumSeparate = (find('diary') ? find('diary').price : 0) + (find('subscription') ? find('subscription').price : 0);
-    state.products.forEach(function (p) {
-      var c = CONTENT[p.id] || { icon: '☀️', tag: '', points: [] };
-      var card = el('div', 'card' + (p.id === 'bundle' ? ' best' : ''));
-      if (p.id === 'bundle') card.appendChild(el('div', 'badge', 'Best value'));
-      card.appendChild(el('div', 'icon', c.icon));
-      card.appendChild(el('h3', '', p.name));
-      card.appendChild(el('p', 'tag', c.tag));
-      var price = el('div', 'price', inr(p.price));
-      price.appendChild(el('small', '', p.subscription ? (p.ships ? ' / bundle' : ' / year') : ' each'));
-      card.appendChild(price);
-      if (p.id === 'bundle' && sumSeparate > p.price) card.appendChild(el('span', 'save', 'Save ' + inr(sumSeparate - p.price) + ' vs buying separately'));
-      var ul = el('ul'); c.points.forEach(function (t) { ul.appendChild(el('li', '', t)); }); card.appendChild(ul);
-      var b = el('button', 'btn' + (p.id === 'bundle' ? ' orange' : ''), 'Buy now');
-      b.type = 'button'; b.addEventListener('click', function () { buy(p.id); });
-      card.appendChild(b);
-      box.appendChild(card);
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
     });
   }
-
-  /* =============================  AUTH  ============================= */
-  function renderAuth() {
-    $('nav-auth').textContent = state.token ? 'My account' : 'Sign in / Register';
-  }
-  function showStep(id) { ['f-phone', 'f-otp', 'f-profile'].forEach(function (f) { $(f).hidden = f !== id; }); }
-
-  function openLogin(after) {
-    state.resumeBuy = after || null;
-    setMsg('msg-phone', ''); setMsg('msg-otp', ''); setMsg('msg-profile', '');
-    showStep('f-phone'); open('m-login');
-    setTimeout(function () { $('in-phone').focus(); }, 50);
+  function inr(n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); }
+  function store(k, v) {
+    try {
+      if (v === undefined) return localStorage.getItem(k);
+      if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+    } catch (e) {}
+    return null;
   }
 
-  $('in-phone').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 10); });
-  $('in-otp').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); });
+  var state = {
+    products: [], shipping: { flat: 0, freeAbove: 0 },
+    cart: [], session: store('sd_session') || '', user: null,
+    pendingCheckout: false, paying: false, regPhone: ''
+  };
+  try { state.cart = JSON.parse(store('sd_cart') || '[]'); if (!Array.isArray(state.cart)) state.cart = []; } catch (e) { state.cart = []; }
+  try { if (state.session) state.user = JSON.parse(store('sd_user') || 'null'); } catch (e) { state.user = null; }
 
-  var resendTimer = null;
-  function startResend(sec) {
-    var b = $('resend'); clearInterval(resendTimer);
+  /* ============================  API  ============================ */
+  function api(action, data) {
+    var body = new URLSearchParams();
+    body.append('token', TOKEN);
+    body.append('action', action);
+    if (state.session) body.append('session', state.session);
+    Object.keys(data || {}).forEach(function (k) { if (data[k] != null) body.append(k, data[k]); });
+    return fetch(SCRIPT_URL, { method: 'POST', body: body })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.code === 'session') clearSession(); return j; })
+      .catch(function () { return { status: 'error', message: 'Network problem. Please check your internet and try again.' }; });
+  }
+
+  /* ============================  UI helpers  ============================ */
+  function openModal(id) { $(id).classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function closeModal(id) {
+    if (id === 'checkoutModal' && state.paying) return;
+    $(id).classList.remove('open');
+    if (!document.querySelector('.overlay.open')) document.body.style.overflow = '';
+  }
+  function showAlert(id, msg, type) { var e = $(id); e.textContent = msg; e.className = 'alert ' + type; e.hidden = false; }
+  function hideAlert(id) { $(id).hidden = true; }
+  var toastTimer;
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+  function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = label; }
+
+  document.querySelectorAll('[data-close]').forEach(function (b) {
+    b.addEventListener('click', function () { closeModal(b.getAttribute('data-close')); });
+  });
+  document.querySelectorAll('.overlay').forEach(function (o) {
+    o.addEventListener('mousedown', function (e) { if (e.target === o) closeModal(o.id); });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') document.querySelectorAll('.overlay.open').forEach(function (o) { closeModal(o.id); });
+  });
+
+  /* ============================  Product art  ============================ */
+  function visual(p) {
+    if (p.imageUrl && /^https?:\/\//i.test(p.imageUrl)) {
+      return '<img src="' + esc(p.imageUrl) + '" alt="' + esc(p.title) + '" loading="lazy">';
+    }
+    if (p.visualType === 'diary-bundle') {
+      return '<svg viewBox="0 0 280 180" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<rect x="64" y="20" width="110" height="142" rx="8" fill="#2E5C18" stroke="#1d3a10" stroke-width="2"/>' +
+        '<rect x="76" y="26" width="110" height="142" rx="8" fill="#3F7A22" stroke="#2E5C18" stroke-width="2"/>' +
+        '<rect x="88" y="32" width="114" height="140" rx="8" fill="#FFFDF8" stroke="#2E5C18" stroke-width="2.5"/>' +
+        '<rect x="88" y="32" width="16" height="140" rx="4" fill="#2E5C18"/>' +
+        '<rect x="114" y="48" width="76" height="24" rx="4" fill="#EEF3E8"/>' +
+        '<circle cx="152" cy="96" r="18" fill="#EE8A1A"/><circle cx="152" cy="96" r="11" fill="#FFD29D"/>' +
+        '<rect x="116" y="126" width="72" height="7" rx="3.5" fill="#2E5C18"/><rect x="124" y="138" width="56" height="5" rx="2.5" fill="#6BA745"/>' +
+        '<circle cx="206" cy="44" r="22" fill="#EE8A1A" stroke="#fff" stroke-width="2.5"/>' +
+        '<text x="206" y="49" text-anchor="middle" fill="#fff" font-family="Lato,sans-serif" font-weight="900" font-size="13">10x</text></svg>';
+    }
+    if (p.visualType === 'diary-combo') {
+      return '<svg viewBox="0 0 280 180" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<rect x="126" y="18" width="104" height="134" rx="6" fill="#FFFFFF" stroke="#EE8A1A" stroke-width="2.5"/>' +
+        '<rect x="136" y="28" width="84" height="16" rx="3" fill="#FFF5E6"/>' +
+        '<rect x="136" y="52" width="38" height="28" rx="3" fill="#EEF3E8" stroke="#6BA745"/><rect x="182" y="52" width="38" height="28" rx="3" fill="#EEF3E8" stroke="#6BA745"/>' +
+        '<rect x="136" y="88" width="84" height="6" rx="3" fill="#B9CDAB"/><rect x="136" y="100" width="68" height="6" rx="3" fill="#B9CDAB"/>' +
+        '<rect x="52" y="30" width="108" height="136" rx="8" fill="#2E5C18" stroke="#1d3a10" stroke-width="2"/>' +
+        '<rect x="52" y="30" width="14" height="136" rx="3" fill="#1d3a10"/>' +
+        '<circle cx="112" cy="78" r="19" fill="#EE8A1A"/>' +
+        '<rect x="78" y="110" width="68" height="8" rx="4" fill="#FFFFFF"/><rect x="86" y="124" width="52" height="5" rx="2.5" fill="#B9CDAB"/>' +
+        '<rect x="148" y="30" width="4" height="136" fill="#EE8A1A"/></svg>';
+    }
+    return '<svg viewBox="0 0 280 180" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+      '<rect x="84" y="20" width="118" height="144" rx="10" fill="#DCE7D3"/>' +
+      '<rect x="80" y="16" width="118" height="144" rx="10" fill="#FFFDF8" stroke="#2E5C18" stroke-width="2.5"/>' +
+      '<rect x="80" y="16" width="18" height="144" rx="5" fill="#2E5C18"/>' +
+      '<rect x="184" y="16" width="5" height="144" fill="#EE8A1A"/>' +
+      '<circle cx="144" cy="64" r="20" fill="#EE8A1A"/><circle cx="144" cy="64" r="12" fill="#FFE0B2"/>' +
+      '<rect x="116" y="94" width="56" height="26" rx="4" fill="#2E5C18"/>' +
+      '<line x1="134" y1="94" x2="134" y2="120" stroke="#6BA745" stroke-width="1.5"/><line x1="154" y1="94" x2="154" y2="120" stroke="#6BA745" stroke-width="1.5"/>' +
+      '<line x1="116" y1="107" x2="172" y2="107" stroke="#6BA745" stroke-width="1.5"/>' +
+      '<rect x="112" y="128" width="64" height="7" rx="3.5" fill="#2E5C18"/><rect x="122" y="140" width="44" height="5" rx="2.5" fill="#6BA745"/></svg>';
+  }
+
+  /* ============================  Catalogue  ============================ */
+  function loadProducts() {
+    return fetch(SCRIPT_URL + '?action=products&t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.status !== 'ok' || !Array.isArray(d.products)) throw new Error(d.message || 'Invalid response');
+        state.products = d.products;
+        state.shipping = d.shipping || { flat: 0, freeAbove: 0 };
+        renderProducts();
+        reconcileCart();
+      })
+      .catch(function (err) {
+        $('productsGrid').innerHTML = '<div class="notice err"><strong>Could not load the store right now.</strong><br>' + esc(err.message) +
+          '<br><small>Check that the Apps Script is deployed as a Web app with access set to “Anyone”, and that the Products tab exists.</small></div>';
+      });
+  }
+
+  function renderProducts() {
+    var grid = $('productsGrid');
+    if (!state.products.length) {
+      grid.innerHTML = '<div class="notice">No products are available right now. Please check back soon.</div>';
+      return;
+    }
+    grid.innerHTML = state.products.map(function (p) {
+      var out = p.stock <= 0, low = p.stock > 0 && p.stock <= 15;
+      var badge = out ? '<span class="stock-pill stock-out">Out of stock</span>'
+        : low ? '<span class="stock-pill stock-low">Only ' + p.stock + ' left</span>'
+        : '<span class="stock-pill stock-in">In stock</span>';
+      var opts = p.languages.map(function (l) { return '<option value="' + esc(l) + '">' + esc(l) + '</option>'; }).join('');
+      return '<article class="p-card"><div>' +
+        '<div class="p-top-row"><span class="p-tag">' + esc(p.badge || 'Edition') + '</span>' + badge + '</div>' +
+        '<div class="p-visual">' + visual(p) + '</div>' +
+        '<h3 class="p-title">' + esc(p.title) + '</h3>' +
+        '<p class="p-desc">' + esc(p.description) + '</p>' +
+        '<label>Edition language<select data-lang ' + (out ? 'disabled' : '') + '>' + opts + '</select></label></div>' +
+        '<div class="p-footer"><div class="p-price">' + inr(p.price) + ' <small>' + esc(p.priceNote) + '</small></div>' +
+        '<button type="button" class="btn btn-primary" style="width:100%" data-add="' + esc(p.id) + '" ' + (out ? 'disabled' : '') + '>' +
+        (out ? 'Currently out of stock' : 'Add to cart') + '</button></div></article>';
+    }).join('');
+  }
+
+  $('productsGrid').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-add]');
+    if (!btn) return;
+    var id = btn.getAttribute('data-add');
+    var prod = state.products.filter(function (p) { return p.id === id; })[0];
+    if (!prod || prod.stock <= 0) return;
+    var lang = btn.closest('.p-card').querySelector('select').value;
+    if (addToCart(prod, lang)) openCheckout();
+  });
+
+  /* ============================  Cart  ============================ */
+  function saveCart() { store('sd_cart', JSON.stringify(state.cart)); renderCart(); }
+
+  function addToCart(prod, lang) {
+    var key = prod.id + '|' + lang;
+    var cap = Math.min(prod.stock, MAX_QTY);
+    var ex = state.cart.filter(function (c) { return c.key === key; })[0];
+    if (ex) {
+      if (ex.qty >= cap) { toast('Only ' + cap + ' available for this edition.'); return false; }
+      ex.qty += 1;
+    } else {
+      state.cart.push({ key: key, productId: prod.id, lang: lang, title: prod.title, price: prod.price, qty: 1, maxQty: cap });
+    }
+    saveCart();
+    return true;
+  }
+
+  /** Keep the saved cart in line with the live catalogue (prices, stock, removed products). */
+  function reconcileCart() {
+    state.cart = state.cart.filter(function (c) {
+      var p = state.products.filter(function (x) { return x.id === c.productId; })[0];
+      if (!p || p.stock <= 0 || p.languages.indexOf(c.lang) < 0) return false;
+      c.title = p.title; c.price = p.price; c.maxQty = Math.min(p.stock, MAX_QTY);
+      c.qty = Math.min(Math.max(1, Math.floor(c.qty) || 1), c.maxQty);
+      return true;
+    });
+    saveCart();
+  }
+
+  function totals() {
+    var sub = state.cart.reduce(function (s, c) { return s + c.price * c.qty; }, 0);
+    var f = state.shipping;
+    var ship = (f.flat > 0 && !(f.freeAbove > 0 && sub >= f.freeAbove)) ? f.flat : 0;
+    return { sub: sub, ship: ship, total: sub + ship };
+  }
+
+  function renderCart() {
+    var count = state.cart.reduce(function (s, c) { return s + c.qty; }, 0);
+    $('cartCount').textContent = count;
+    var list = $('cartItemsList');
+    var empty = !state.cart.length;
+    $('checkoutFormWrapper').style.opacity = empty ? '.5' : '1';
+    $('checkoutFormWrapper').style.pointerEvents = empty ? 'none' : 'auto';
+    $('totalsBox').hidden = empty;
+    if (empty) {
+      list.innerHTML = '<p style="color:var(--muted);padding:24px 0;text-align:center">Your cart is empty. Add a Solar Diary edition first.</p>';
+      $('payBtn').disabled = true; $('payBtn').textContent = 'Pay securely';
+      return;
+    }
+    list.innerHTML = state.cart.map(function (c, i) {
+      return '<div class="cart-item"><div><strong style="font-size:14.5px">' + esc(c.title) + '</strong><br>' +
+        '<small style="color:var(--muted)">' + esc(c.lang) + ' · ' + inr(c.price) + ' × ' + c.qty + ' = ' + inr(c.price * c.qty) + '</small></div>' +
+        '<div class="qty-box"><button type="button" class="qty-btn" data-act="dec" data-i="' + i + '" aria-label="Decrease">−</button>' +
+        '<strong>' + c.qty + '</strong>' +
+        '<button type="button" class="qty-btn" data-act="inc" data-i="' + i + '" aria-label="Increase">+</button></div></div>';
+    }).join('');
+    var t = totals();
+    $('cartSub').textContent = inr(t.sub);
+    $('cartShip').textContent = t.ship ? inr(t.ship) : 'Free';
+    $('cartTotal').textContent = inr(t.total);
+    if (!state.paying) { $('payBtn').disabled = false; $('payBtn').textContent = 'Pay ' + inr(t.total) + ' securely'; }
+  }
+
+  $('cartItemsList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (!b || state.paying) return;
+    var i = Number(b.getAttribute('data-i')), c = state.cart[i];
+    if (!c) return;
+    if (b.getAttribute('data-act') === 'inc') {
+      if (c.qty >= c.maxQty) { toast('Maximum available quantity reached.'); return; }
+      c.qty += 1;
+    } else {
+      c.qty -= 1;
+      if (c.qty <= 0) state.cart.splice(i, 1);
+    }
+    saveCart();
+  });
+
+  /* ============================  Session / user bar  ============================ */
+  function setSession(token, user) {
+    state.session = token; state.user = user;
+    store('sd_session', token); store('sd_user', JSON.stringify(user));
+    renderUser();
+  }
+  function clearSession() {
+    state.session = ''; state.user = null;
+    store('sd_session', null); store('sd_user', null);
+    renderUser();
+  }
+
+  function renderUser() {
+    var box = $('userControls'), u = state.user;
+    if (u) {
+      box.innerHTML = '<span class="who">✓ ' + esc((u.name || '').split(' ')[0]) + '</span>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="orders">My orders</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="logout">Log out</button>';
+      $('statusText').innerHTML = '<strong>Verified buyer:</strong> ' + esc(u.name) + ' (+91 ' + esc(u.phone) + ')';
+      $('statusBtn').hidden = true;
+    } else {
+      box.innerHTML = '<button type="button" class="btn btn-ghost btn-sm" data-act="login">Register / log in</button>';
+      $('statusText').innerHTML = '<strong>Not logged in:</strong> verify your mobile number with a 6-digit OTP to place an order.';
+      $('statusBtn').hidden = false;
+    }
+  }
+
+  $('userControls').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (!b) return;
+    var a = b.getAttribute('data-act');
+    if (a === 'login') openAuth('register');
+    else if (a === 'logout') { clearSession(); toast('Logged out.'); }
+    else if (a === 'orders') openOrders();
+  });
+  $('statusBtn').addEventListener('click', function () { openAuth('register'); });
+  $('cartBtn').addEventListener('click', openCheckout);
+
+  /* ============================  Auth  ============================ */
+  var DEFAULT_SUB = 'Verify your 10-digit mobile number once with a 6-digit SMS OTP. You enter your delivery address only when you place an order.';
+
+  function openAuth(tab, msg) {
+    $('authSubtitle').textContent = msg || DEFAULT_SUB;
+    switchTab(tab || 'register');
+    openModal('authModal');
+  }
+  function switchTab(tab) {
+    var reg = tab === 'register';
+    $('tabReg').classList.toggle('active', reg);
+    $('tabLog').classList.toggle('active', !reg);
+    $('registerForm').hidden = !reg;
+    $('otpForm').hidden = true;
+    $('loginForm').hidden = reg;
+    $('authSideTitle').textContent = reg ? 'Quick mobile verification' : 'Welcome back';
+    hideAlert('authAlert');
+  }
+  $('tabReg').addEventListener('click', function () { switchTab('register'); });
+  $('tabLog').addEventListener('click', function () { switchTab('login'); });
+
+  ['regPhone', 'otpInput', 'addrMobile', 'addrPin'].forEach(function (id) {
+    $(id).addEventListener('input', function () {
+      this.value = this.value.replace(/\D/g, '').slice(0, id === 'otpInput' || id === 'addrPin' ? 6 : 10);
+    });
+  });
+
+  var cooldown = null;
+  function startCooldown(sec) {
+    var b = $('resendOtp'); clearInterval(cooldown);
     var left = sec; b.disabled = true; b.textContent = 'Resend OTP in ' + left + 's';
-    resendTimer = setInterval(function () {
-      left--; if (left <= 0) { clearInterval(resendTimer); b.disabled = false; b.textContent = 'Resend OTP'; }
+    cooldown = setInterval(function () {
+      left -= 1;
+      if (left <= 0) { clearInterval(cooldown); b.disabled = false; b.textContent = 'Resend OTP'; }
       else b.textContent = 'Resend OTP in ' + left + 's';
     }, 1000);
   }
+
   function sendOtp(btn) {
-    var phone = $('in-phone').value;
-    if (!/^[6-9][0-9]{9}$/.test(phone)) { setMsg('msg-phone', 'Please enter a valid 10-digit mobile number.'); return; }
-    state.phone = phone; setMsg('msg-phone', ''); setMsg('msg-otp', '');
-    var oldLabel = btn.textContent; busy(btn, true, 'Sending…');
-    api('sendOtp', { phone: phone }).then(function (r) {
-      busy(btn, false, oldLabel);
-      if (!r.ok) { setMsg($('f-otp').hidden ? 'msg-phone' : 'msg-otp', r.error); return; }
-      $('otp-to').textContent = '+91 ' + phone; $('in-otp').value = '';
-      showStep('f-otp'); startResend(r.resendIn || 60); $('in-otp').focus();
+    var name = $('regName').value.trim(), phone = $('regPhone').value.trim();
+    var email = $('regEmail').value.trim(), pass = $('regPass').value;
+    if (name.length < 2) return showAlert('authAlert', 'Please enter your full name.', 'err');
+    if (!/^[6-9][0-9]{9}$/.test(phone)) return showAlert('authAlert', 'Please enter a valid 10-digit mobile number.', 'err');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return showAlert('authAlert', 'Please enter a valid email address.', 'err');
+    if (pass.length < 6) return showAlert('authAlert', 'Password must be at least 6 characters.', 'err');
+
+    hideAlert('authAlert');
+    var label = btn.textContent; busy(btn, true, 'Sending…');
+    api('send_otp', { phone: phone, email: email }).then(function (r) {
+      busy(btn, false, label);
+      if (r.status !== 'ok') return showAlert('authAlert', r.message || 'Could not send the OTP.', 'err');
+      state.regPhone = phone;
+      $('registerForm').hidden = true; $('otpForm').hidden = false;
+      $('otpPhoneDisplay').textContent = '+91 ' + phone;
+      $('otpInput').value = ''; $('otpInput').focus();
+      startCooldown(30);
+      showAlert('authAlert', r.message, 'ok');
     });
   }
-  $('f-phone').addEventListener('submit', function (e) { e.preventDefault(); sendOtp($('btn-phone')); });
-  $('resend').addEventListener('click', function () { sendOtp($('resend')); });
-  $('change-phone').addEventListener('click', function () { showStep('f-phone'); });
+  $('registerForm').addEventListener('submit', function (e) { e.preventDefault(); sendOtp($('sendOtpBtn')); });
+  $('resendOtp').addEventListener('click', function () { sendOtp($('resendOtp')); });
+  $('changePhone').addEventListener('click', function () { $('otpForm').hidden = true; $('registerForm').hidden = false; hideAlert('authAlert'); });
 
-  $('f-otp').addEventListener('submit', function (e) {
+  $('otpForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var otp = $('in-otp').value;
-    if (otp.length !== 6) { setMsg('msg-otp', 'Please enter the 6-digit OTP.'); return; }
-    var btn = $('btn-otp'); busy(btn, true, 'Verifying…'); setMsg('msg-otp', '');
-    api('verifyOtp', { phone: state.phone, otp: otp }).then(function (r) {
-      busy(btn, false, 'Verify & continue');
-      if (!r.ok) { setMsg('msg-otp', r.error); return; }
-      state.token = r.token; save('sd_token', r.token); state.user = r.user; renderAuth();
-      if (r.isNew) { $('in-name').value = r.user.name || ''; $('in-email').value = r.user.email || ''; showStep('f-profile'); $('in-name').focus(); }
-      else afterLogin();
+    var otp = $('otpInput').value.trim();
+    if (otp.length !== 6) return showAlert('authAlert', 'Please enter the 6-digit OTP.', 'err');
+    var btn = $('verifyOtpBtn'); busy(btn, true, 'Verifying…'); hideAlert('authAlert');
+    api('register_verified', {
+      otp: otp, name: $('regName').value, phone: state.regPhone, email: $('regEmail').value,
+      role: $('regRole').value, password: $('regPass').value
+    }).then(function (r) {
+      busy(btn, false, 'Verify OTP & create account');
+      if (r.status !== 'ok') return showAlert('authAlert', r.message || 'OTP verification failed.', 'err');
+      $('regPass').value = '';
+      afterAuth(r);
     });
   });
 
-  $('f-profile').addEventListener('submit', function (e) {
+  $('loginForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var btn = $('btn-profile'); busy(btn, true, 'Saving…'); setMsg('msg-profile', '');
-    api('saveProfile', { name: $('in-name').value, email: $('in-email').value }).then(function (r) {
-      busy(btn, false, 'Save & continue');
-      if (!r.ok) { setMsg('msg-profile', r.error); return; }
-      state.user = r.user; afterLogin();
+    var id = $('logId').value.trim(), pass = $('logPass').value;
+    if (!id || !pass) return showAlert('authAlert', 'Enter your email or mobile and your password.', 'err');
+    var btn = $('loginBtn'); busy(btn, true, 'Logging in…'); hideAlert('authAlert');
+    api('login', { loginId: id, password: pass }).then(function (r) {
+      busy(btn, false, 'Log in');
+      if (r.status !== 'ok') return showAlert('authAlert', r.message || 'Invalid email/mobile or password.', 'err');
+      $('logPass').value = '';
+      afterAuth(r);
     });
   });
 
-  function afterLogin() {
-    close('m-login');
-    var resume = state.resumeBuy; state.resumeBuy = null;
-    if (resume) resume(); else showAccount();
+  function afterAuth(r) {
+    setSession(r.session, r.user);
+    closeModal('authModal');
+    toast('Welcome, ' + (r.user.name || '').split(' ')[0] + '!');
+    if (state.pendingCheckout) { state.pendingCheckout = false; openCheckout(); }
   }
 
-  $('nav-auth').addEventListener('click', function () { state.token ? showAccount() : openLogin(null); });
-  $('nav-shop').addEventListener('click', function () { showShop(); });
-  $('logout').addEventListener('click', function () { state.token = ''; state.user = null; save('sd_token', ''); renderAuth(); showShop(); });
+  /* ============================  Checkout + Razorpay  ============================ */
+  $('addrState').innerHTML = '<option value="">Select state / UT</option>' +
+    STATES.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
 
-  /* =============================  ACCOUNT  ============================= */
-  function showShop() { $('account').hidden = true; $('shop-view').hidden = false; }
-  function kv(box, k, v) { box.appendChild(el('b', '', k)); box.appendChild(el('span', '', v)); }
-
-  function showAccount() {
-    if (!state.token) { openLogin(null); return; }
-    $('shop-view').hidden = true; $('account').hidden = false; window.scrollTo(0, 0);
-    $('profile-panel').textContent = 'Loading…'; $('sub-panel').textContent = ''; $('orders').textContent = '';
-    api('me').then(function (r) {
-      if (!r.ok) { $('profile-panel').textContent = ''; if (r.code === 'session') { showShop(); openLogin(null); } else $('profile-panel').textContent = r.error; return; }
-      state.user = r.user;
-
-      var pp = $('profile-panel'); pp.textContent = ''; pp.appendChild(el('h3', '', 'Profile'));
-      var g = el('div', 'kv'); kv(g, 'Name', r.user.name || '-'); kv(g, 'Mobile', '+91 ' + r.user.phone); kv(g, 'Email', r.user.email || '-'); pp.appendChild(g);
-
-      var sp = $('sub-panel'); sp.textContent = ''; sp.appendChild(el('h3', '', 'App subscription'));
-      var s = r.subscription;
-      if (!s) {
-        sp.appendChild(el('p', '', 'You do not have an app subscription yet.'));
-        var b = el('button', 'btn sm orange', 'Get the app – ' + (find('subscription') ? inr(find('subscription').price) : '')); b.type = 'button';
-        b.addEventListener('click', function () { showShop(); buy('subscription'); }); sp.appendChild(b);
-      } else {
-        var g2 = el('div', 'kv'); kv(g2, 'Username', s.username);
-        g2.appendChild(el('b', '', 'Status'));
-        var st = el('span'); var pill = el('span', 'pill' + (s.active ? (s.daysLeft < 30 ? ' warn' : '') : ' bad'), s.active ? 'Active · ' + s.daysLeft + ' days left' : 'Expired'); st.appendChild(pill); g2.appendChild(st);
-        kv(g2, 'Valid till', s.expires); sp.appendChild(g2);
-        var row = el('div'); row.style.cssText = 'margin-top:14px;display:flex;gap:10px;flex-wrap:wrap';
-        var renew = el('button', 'btn sm orange', s.active ? 'Renew for 1 year' : 'Renew now'); renew.type = 'button';
-        renew.addEventListener('click', function () { showShop(); buy('subscription'); });
-        var reset = el('button', 'btn sm alt', 'Reset app password'); reset.type = 'button';
-        reset.addEventListener('click', function () {
-          if (!confirm('Create a new app password? The old one will stop working.')) return;
-          reset.disabled = true;
-          api('resetAppPassword').then(function (x) {
-            reset.disabled = false;
-            if (!x.ok) { alert(x.error); return; }
-            showCreds('Your new app password', x.credentials);
-          });
-        });
-        row.appendChild(renew); row.appendChild(reset); sp.appendChild(row);
-      }
-
-      var ob = $('orders'); ob.textContent = '';
-      if (!r.orders.length) ob.appendChild(el('p', '', 'No orders yet. Pick something from the shop!'));
-      r.orders.forEach(function (o) {
-        var row = el('div', 'order'), left = el('div');
-        left.appendChild(el('b', '', o.summary));
-        left.appendChild(el('small', '', o.orderId + ' · ' + o.date + (o.tracking ? ' · Tracking: ' + o.tracking : '')));
-        var right = el('div'); right.style.textAlign = 'right';
-        right.appendChild(el('b', '', inr(o.amount)));
-        var cls = o.status === 'Delivered' || o.status === 'Paid' ? 'pill' : (o.status === 'Cancelled' || o.status === 'Refunded' ? 'pill bad' : 'pill warn');
-        var pl = el('div'); pl.appendChild(el('span', cls, o.status)); right.appendChild(pl);
-        row.appendChild(left); row.appendChild(right); ob.appendChild(row);
-      });
-    });
-  }
-
-  /* =============================  CHECKOUT  ============================= */
-  var cart = null;
-  function buy(id) {
-    if (!state.token) { openLogin(function () { buy(id); }); return; }
-    if (!state.user || !state.user.name || !state.user.email) {
-      api('me').then(function (r) {
-        if (!r.ok) return;
-        state.user = r.user;
-        if (!r.user.name || !r.user.email) { $('in-name').value = r.user.name || ''; $('in-email').value = r.user.email || ''; state.resumeBuy = function () { buy(id); }; showStep('f-profile'); open('m-login'); }
-        else buy(id);
-      });
+  function openCheckout() {
+    $('orderSuccess').hidden = true; $('checkoutBody').hidden = false;
+    hideAlert('orderAlert');
+    renderCart();
+    if (state.cart.length && !state.user) {
+      state.pendingCheckout = true;
+      openAuth('register', 'Verify your mobile once to place your order. Your cart is saved.');
       return;
     }
-    var p = find(id); if (!p) return;
-    cart = { id: id, qty: 1, product: p };
-    $('co-for').textContent = p.name + (p.subscription ? ' · valid for 1 year from payment' : '');
-    $('qty-wrap').hidden = p.maxQty <= 1;
-    var q = $('in-qty'); q.textContent = '';
-    for (var i = 1; i <= p.maxQty; i++) { var o = el('option', '', String(i)); o.value = i; q.appendChild(o); }
-    q.value = '1';
-    $('addr-wrap').hidden = !p.ships;
-    $('a-name').value = (state.user && state.user.name) || '';
-    setMsg('msg-co', ''); setMsg('msg-pin', '');
-    drawSummary(); busy($('btn-pay'), false); open('m-checkout');
+    if (state.user) {
+      if (!$('addrName').value) $('addrName').value = state.user.name || '';
+      if (!$('addrMobile').value) $('addrMobile').value = state.user.phone || '';
+    }
+    openModal('checkoutModal');
   }
-  function total() {
-    var p = cart.product, sub = p.price * cart.qty;
-    return { sub: sub, ship: p.ships ? state.shipping : 0, all: sub + (p.ships ? state.shipping : 0) };
-  }
-  function drawSummary() {
-    var t = total(), s = $('co-sum'); s.textContent = '';
-    var r1 = el('div'); r1.appendChild(el('span', '', cart.product.name + (cart.qty > 1 ? ' × ' + cart.qty : ''))); r1.appendChild(el('span', '', inr(t.sub))); s.appendChild(r1);
-    if (cart.product.ships) { var r2 = el('div'); r2.appendChild(el('span', '', 'Shipping')); r2.appendChild(el('span', '', t.ship ? inr(t.ship) : 'Free')); s.appendChild(r2); }
-    var r3 = el('div', 'tot'); r3.appendChild(el('span', '', 'Total')); r3.appendChild(el('span', '', inr(t.all))); s.appendChild(r3);
-    $('btn-pay').textContent = 'Pay ' + inr(t.all) + ' securely';
-  }
-  $('in-qty').addEventListener('change', function () { cart.qty = Number(this.value) || 1; drawSummary(); });
 
-  /* pincode -> city/state (India Post), same as the contact form */
-  $('a-pin').addEventListener('input', function () {
-    this.value = this.value.replace(/\D/g, '').slice(0, 6); var p = this.value; setMsg('msg-pin', '');
-    if (p.length !== 6) return;
-    fetch('https://api.postalpincode.in/pincode/' + p).then(function (r) { return r.json(); }).then(function (j) {
-      if ($('a-pin').value !== p) return;
-      var o = j && j[0] && j[0].Status === 'Success' && j[0].PostOffice && j[0].PostOffice[0];
-      if (o) { $('a-city').value = o.District || ''; $('a-state').value = o.State || ''; setMsg('msg-pin', '✓ ' + o.District + ', ' + o.State, true); }
-      else setMsg('msg-pin', 'We could not find this pincode. Please check it.');
+  function norm(s) { return String(s || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z]/g, ''); }
+
+  $('addrPin').addEventListener('input', function () {
+    var pin = this.value;
+    $('pinMsg').textContent = '';
+    if (pin.length !== 6) return;
+    fetch('https://api.postalpincode.in/pincode/' + pin).then(function (r) { return r.json(); }).then(function (j) {
+      if ($('addrPin').value !== pin) return;
+      var res = j && j[0];
+      var offices = res && res.Status === 'Success' && res.PostOffice;
+      if (!offices || !offices.length) { $('pinMsg').textContent = 'We could not find this PIN code. Please check it.'; return; }
+      var o = offices[0];
+      $('addrDistrict').value = o.District || '';
+      if (!$('addrCity').value) $('addrCity').value = o.District || '';
+      var want = norm(o.State);
+      Array.prototype.forEach.call($('addrState').options, function (opt) { if (norm(opt.value) === want) $('addrState').value = opt.value; });
+      $('poList').innerHTML = offices.map(function (x) { return '<option value="' + esc(x.Name) + '">'; }).join('');
+      if (!$('addrPostOffice').value) $('addrPostOffice').value = o.Name || '';
+      $('pinMsg').textContent = '✓ ' + o.District + ', ' + o.State;
     }).catch(function () {});
   });
 
   function loadRazorpay() {
-    return new Promise(function (res, rej) {
-      if (window.Razorpay) return res();
-      var s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      s.onload = res; s.onerror = function () { rej(new Error('load')); }; document.head.appendChild(s);
+    return new Promise(function (resolve, reject) {
+      if (window.Razorpay) return resolve();
+      var s = document.createElement('script');
+      s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      s.onload = resolve; s.onerror = function () { reject(new Error('load')); };
+      document.head.appendChild(s);
     });
   }
 
-  $('btn-pay').addEventListener('click', function () {
-    var btn = this, p = cart.product, items = {}; items[cart.id] = cart.qty;
-    var address = null;
-    if (p.ships) {
-      address = { name: $('a-name').value.trim(), line: $('a-line').value.trim(), city: $('a-city').value.trim(), pincode: $('a-pin').value.trim(), state: $('a-state').value.trim() };
-      if (address.name.length < 2 || address.line.length < 5 || !address.city || !address.state) { setMsg('msg-co', 'Please fill in your full delivery address.'); return; }
-      if (!/^[1-9][0-9]{5}$/.test(address.pincode)) { setMsg('msg-co', 'Please enter a valid 6-digit pincode.'); return; }
+  function endPaying() { state.paying = false; renderCart(); }
+
+  $('orderForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (state.paying || !state.cart.length) return;
+    if (!state.user) { state.pendingCheckout = true; closeModal('checkoutModal'); openAuth('login', 'Please log in to continue.'); return; }
+
+    var req = ['addrName', 'addrMobile', 'addrPin', 'addrHouse', 'addrStreet', 'addrArea', 'addrCity', 'addrPostOffice', 'addrDistrict', 'addrState'];
+    for (var i = 0; i < req.length; i++) {
+      if (!$(req[i]).value.trim()) { $(req[i]).focus(); return showAlert('orderAlert', 'Please fill all fields marked *.', 'err'); }
     }
-    setMsg('msg-co', ''); busy(btn, true, 'Please wait…');
-    Promise.all([api('createOrder', { items: items, address: address }), loadRazorpay().then(function () { return true; }, function () { return false; })])
-      .then(function (a) {
-        var o = a[0];
-        if (!o.ok) { busy(btn, false); drawSummary(); if (o.code === 'profile') buy(cart.id); else setMsg('msg-co', o.error); return; }
-        if (!a[1]) { busy(btn, false); drawSummary(); setMsg('msg-co', 'Could not load the payment window. Please check your internet connection.'); return; }
-        var rz = new window.Razorpay({
-          key: o.keyId, amount: o.amountPaise, currency: 'INR', order_id: o.rzpOrderId,
-          name: 'Solar Diary', description: p.name, prefill: o.prefill, theme: { color: '#3F7A22' },
-          modal: { ondismiss: function () { busy(btn, false); drawSummary(); setMsg('msg-co', 'Payment was not completed. You have not been charged.'); } },
-          handler: function (resp) {
-            busy(btn, true, 'Confirming payment…');
-            api('verifyPayment', { orderId: o.orderId, razorpay_order_id: resp.razorpay_order_id, razorpay_payment_id: resp.razorpay_payment_id, razorpay_signature: resp.razorpay_signature })
-              .then(function (v) {
-                busy(btn, false); drawSummary();
-                if (!v.ok) { setMsg('msg-co', v.error + ' Your order id is ' + o.orderId + '.'); return; }
-                close('m-checkout'); showDone(v, p);
-              });
-          }
-        });
-        rz.on('payment.failed', function (f) { busy(btn, false); drawSummary(); setMsg('msg-co', (f.error && f.error.description) || 'Payment failed. Please try again.'); });
-        rz.open();
+    if (!/^[6-9][0-9]{9}$/.test($('addrMobile').value)) return showAlert('orderAlert', 'Enter a valid 10-digit recipient mobile number.', 'err');
+    if (!/^[1-9][0-9]{5}$/.test($('addrPin').value)) return showAlert('orderAlert', 'Enter a valid 6-digit PIN code.', 'err');
+
+    hideAlert('orderAlert');
+    state.paying = true;
+    var btn = $('payBtn'); busy(btn, true, 'Preparing secure payment…');
+
+    api('create_order', {
+      recipientName: $('addrName').value.trim(), careOf: $('addrCareOf').value.trim(),
+      recipientMobile: $('addrMobile').value.trim(), houseBuilding: $('addrHouse').value.trim(),
+      streetLane: $('addrStreet').value.trim(), landmark: $('addrLandmark').value.trim(),
+      areaLocality: $('addrArea').value.trim(), cityTown: $('addrCity').value.trim(),
+      postOffice: $('addrPostOffice').value.trim(), district: $('addrDistrict').value.trim(),
+      state: $('addrState').value, pincode: $('addrPin').value.trim(),
+      itemsJson: JSON.stringify(state.cart.map(function (c) { return { productId: c.productId, qty: c.qty, lang: c.lang }; }))
+    }).then(function (o) {
+      if (o.status !== 'ok') {
+        endPaying();
+        if (o.code === 'session') { state.pendingCheckout = true; closeModal('checkoutModal'); openAuth('login', 'Your session expired. Please log in again; your cart is saved.'); return; }
+        showAlert('orderAlert', o.message || 'Could not create the order.', 'err');
+        loadProducts();
+        return;
+      }
+      return loadRazorpay().then(function () {
+        openRazorpay(o);
+      }, function () {
+        endPaying();
+        showAlert('orderAlert', 'Could not load the payment window. Please check your internet connection and try again.', 'err');
       });
+    });
   });
 
-  /* =============================  SUCCESS  ============================= */
-  function showCreds(title, c) {
-    $('done-text').textContent = title;
-    var box = $('done-cred'); box.hidden = false; box.textContent = '';
-    var add = function (k, v, mono) { var d = el('div'); d.style.margin = '6px 0'; d.appendChild(el('small', '', k + ': ')); d.appendChild(el('span', mono ? 'mono' : '', v)); box.appendChild(d); };
-    add('Username', c.username, true);
-    if (c.password) add('Password', c.password, true); else box.appendChild(el('div', '', 'Your existing password is unchanged.'));
-    add('Valid till', c.expires, false);
-    box.appendChild(el('small', '', 'The password is shown only now and is also emailed to you. Please keep it private.'));
-    open('m-done');
+  function openRazorpay(o) {
+    var done = false;
+    var rz = new window.Razorpay({
+      key: o.keyId, amount: o.amountPaise, currency: 'INR', order_id: o.rzpOrderId,
+      name: 'Solar Diary™', description: 'Order ' + o.orderId,
+      prefill: o.prefill, notes: { orderId: o.orderId }, theme: { color: '#3F7A22' },
+      modal: {
+        ondismiss: function () {
+          if (done) return;
+          endPaying();
+          showAlert('orderAlert', 'Payment was not completed. You have not been charged and your cart is saved.', 'err');
+        }
+      },
+      handler: function (resp) {
+        done = true;
+        busy($('payBtn'), true, 'Confirming payment…');
+        api('verify_payment', {
+          orderId: o.orderId,
+          razorpay_order_id: resp.razorpay_order_id,
+          razorpay_payment_id: resp.razorpay_payment_id,
+          razorpay_signature: resp.razorpay_signature
+        }).then(function (v) {
+          endPaying();
+          if (v.status === 'ok') return paymentDone(v.orderId);
+          showAlert('orderAlert', (v.message || 'We could not confirm the payment yet.') +
+            ' Your order ID is ' + o.orderId + '. If money was deducted, the order will be confirmed automatically within about 10 minutes, or contact us on +91 74477 55770.', 'err');
+        });
+      }
+    });
+    rz.on('payment.failed', function (f) {
+      endPaying();
+      showAlert('orderAlert', (f && f.error && f.error.description) || 'Payment failed. Please try again.', 'err');
+    });
+    rz.open();
   }
-  function showDone(v, p) {
-    $('done-text').textContent = 'Order ' + v.orderId + ' · ' + p.name + '. A confirmation email is on its way.' + (p.ships ? ' We will update the delivery status in My account.' : '');
-    var box = $('done-cred'); box.hidden = true;
-    if (v.credentials) showCreds('Order ' + v.orderId + ' confirmed. Here is your app login:', v.credentials); else open('m-done');
-  }
-  $('done-account').addEventListener('click', function () { close('m-done'); showAccount(); });
 
-  /* =============================  START  ============================= */
-  $('yr').textContent = new Date().getFullYear();
-  renderProducts(); renderAuth();
-  api('catalog').then(function (r) { if (r && r.ok) { state.products = r.products; state.shipping = r.shipping || 0; renderProducts(); } });
-  if (state.token) api('me').then(function (r) { if (r && r.ok) state.user = r.user; });
+  function paymentDone(orderId) {
+    state.cart = []; saveCart();
+    $('orderForm').reset();
+    $('successId').textContent = orderId;
+    $('checkoutBody').hidden = true; $('orderSuccess').hidden = false;
+    loadProducts();
+  }
+  $('successOrders').addEventListener('click', function () { closeModal('checkoutModal'); openOrders(); });
+
+  /* ============================  My orders  ============================ */
+  function openOrders() {
+    if (!state.user) { openAuth('login', 'Log in to see your orders.'); return; }
+    $('ordersList').textContent = 'Loading…';
+    openModal('ordersModal');
+    api('my_orders').then(function (r) {
+      if (r.code === 'session') { closeModal('ordersModal'); openAuth('login', 'Your session expired. Please log in again.'); return; }
+      if (r.status !== 'ok') { $('ordersList').textContent = r.message || 'Could not load orders.'; return; }
+      if (!r.orders.length) { $('ordersList').innerHTML = '<p style="color:var(--muted)">No orders yet. Pick a diary from the store.</p>'; return; }
+      $('ordersList').innerHTML = r.orders.map(function (o) {
+        var warn = /^Paid/.test(o.status) ? '' : ' warn';
+        return '<div class="order-row"><div><strong>' + esc(o.items) + '</strong><br><small style="color:var(--muted)">' + esc(o.orderId) + ' · ' + esc(o.date) +
+          (o.tracking ? '<br>India Post tracking: <strong>' + esc(o.tracking) + '</strong>' : '') + '</small></div>' +
+          '<div style="text-align:right"><strong>' + inr(o.total) + '</strong><br><span class="pill' + warn + '">' + esc(o.status) + '</span></div></div>';
+      }).join('');
+    });
+  }
+
+  /* ============================  Start  ============================ */
+  renderUser();
+  renderCart();
+  loadProducts();
+  if (state.session) {
+    api('me').then(function (r) {
+      if (r.status === 'ok') { state.user = r.user; store('sd_user', JSON.stringify(r.user)); renderUser(); }
+      else if (r.code === 'session') renderUser();
+    });
+  }
 })();
