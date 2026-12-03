@@ -181,9 +181,10 @@ footer .legal p{margin:0 0 6px}
         <li><a href="#partners">Partners</a></li>
         <li><a href="#faq">FAQ</a></li>
         <li><a href="#contact">Contact</a></li>
+        
       </ul>
     </nav>
-    <a class="btn btn-primary hide-sm" href="/index.html">Get Solar Diary</a>
+    <a class="btn btn-primary hide-sm" href="/store.html">Get Solar Diary</a>
     <button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
   </div>
 </header>
@@ -466,7 +467,8 @@ footer .legal p{margin:0 0 6px}
     </div>
     <form id="enquiry" novalidate>
       <label>Your name<input name="name" autocomplete="name" required></label>
-      <label>Phone or email <small style="font-weight:400;color:var(--muted)">(add email to get a confirmation)</small><input name="contact" autocomplete="email" required></label>
+      <label>Mobile number (10 digits) *<input type="tel" name="phone" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="e.g. 9876543210" required></label>
+      <label>Email address *<input type="email" name="email" autocomplete="email" placeholder="e.g. name@example.com" required></label>
       <label>I am a
         <select name="role">
           <option>Rooftop solar owner</option>

@@ -30,7 +30,7 @@
   var state = {
     products: [], shipping: { flat: 0, freeAbove: 0 },
     cart: [], session: store('sd_session') || '', user: null,
-    pendingCheckout: false, paying: false, regPhone: ''
+    pendingCheckout: false, paying: false
   };
   try { state.cart = JSON.parse(store('sd_cart') || '[]'); if (!Array.isArray(state.cart)) state.cart = []; } catch (e) { state.cart = []; }
   try { if (state.session) state.user = JSON.parse(store('sd_user') || 'null'); } catch (e) { state.user = null; }
@@ -163,7 +163,9 @@
     var prod = state.products.filter(function (p) { return p.id === id; })[0];
     if (!prod || prod.stock <= 0) return;
     var lang = btn.closest('.p-card').querySelector('select').value;
-    if (addToCart(prod, lang)) openCheckout();
+    if (addToCart(prod, lang)) {
+      toast('Added to cart! Click Cart to checkout or add more items.');
+    }
   });
 
   /* ============================  Cart  ============================ */
@@ -212,7 +214,7 @@
     $('totalsBox').hidden = empty;
     if (empty) {
       list.innerHTML = '<p style="color:var(--muted);padding:24px 0;text-align:center">Your cart is empty. Add a Solar Diary edition first.</p>';
-      $('payBtn').disabled = true; $('payBtn').textContent = 'Pay securely';
+      $('payBtn').disabled = true; $('payBtn').textContent = 'Proceed to Razorpay';
       return;
     }
     list.innerHTML = state.cart.map(function (c, i) {
@@ -226,7 +228,7 @@
     $('cartSub').textContent = inr(t.sub);
     $('cartShip').textContent = t.ship ? inr(t.ship) : 'Free';
     $('cartTotal').textContent = inr(t.total);
-    if (!state.paying) { $('payBtn').disabled = false; $('payBtn').textContent = 'Pay ' + inr(t.total) + ' securely'; }
+    if (!state.paying) { $('payBtn').disabled = false; $('payBtn').textContent = 'Pay ' + inr(t.total) + ' with Razorpay'; }
   }
 
   $('cartItemsList').addEventListener('click', function (e) {
@@ -262,11 +264,11 @@
       box.innerHTML = '<span class="who">✓ ' + esc((u.name || '').split(' ')[0]) + '</span>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-act="orders">My orders</button>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-act="logout">Log out</button>';
-      $('statusText').innerHTML = '<strong>Verified buyer:</strong> ' + esc(u.name) + ' (+91 ' + esc(u.phone) + ')';
+      $('statusText').innerHTML = '<strong>Signed in as:</strong> ' + esc(u.name) + ' (+91 ' + esc(u.phone) + ')';
       $('statusBtn').hidden = true;
     } else {
       box.innerHTML = '<button type="button" class="btn btn-ghost btn-sm" data-act="login">Register / log in</button>';
-      $('statusText').innerHTML = '<strong>Not logged in:</strong> verify your mobile number with a 6-digit OTP to place an order.';
+      $('statusText').innerHTML = '<strong>Welcome:</strong> Create a quick account or log in to place your order and track delivery.';
       $('statusBtn').hidden = false;
     }
   }
@@ -282,8 +284,8 @@
   $('statusBtn').addEventListener('click', function () { openAuth('register'); });
   $('cartBtn').addEventListener('click', openCheckout);
 
-  /* ============================  Auth  ============================ */
-  var DEFAULT_SUB = 'Verify your 10-digit mobile number once with a 6-digit SMS OTP. You enter your delivery address only when you place an order.';
+  /* ============================  Auth (Direct registration without OTP)  ============================ */
+  var DEFAULT_SUB = 'Create an account with your mobile number and email in seconds. You enter your delivery address only when you checkout.';
 
   function openAuth(tab, msg) {
     $('authSubtitle').textContent = msg || DEFAULT_SUB;
@@ -295,32 +297,21 @@
     $('tabReg').classList.toggle('active', reg);
     $('tabLog').classList.toggle('active', !reg);
     $('registerForm').hidden = !reg;
-    $('otpForm').hidden = true;
     $('loginForm').hidden = reg;
-    $('authSideTitle').textContent = reg ? 'Quick mobile verification' : 'Welcome back';
+    $('authSideTitle').textContent = reg ? 'Quick registration' : 'Welcome back';
     hideAlert('authAlert');
   }
   $('tabReg').addEventListener('click', function () { switchTab('register'); });
   $('tabLog').addEventListener('click', function () { switchTab('login'); });
 
-  ['regPhone', 'otpInput', 'addrMobile', 'addrPin'].forEach(function (id) {
+  ['regPhone', 'addrMobile', 'addrPin'].forEach(function (id) {
     $(id).addEventListener('input', function () {
-      this.value = this.value.replace(/\D/g, '').slice(0, id === 'otpInput' || id === 'addrPin' ? 6 : 10);
+      this.value = this.value.replace(/\D/g, '').slice(0, id === 'addrPin' ? 6 : 10);
     });
   });
 
-  var cooldown = null;
-  function startCooldown(sec) {
-    var b = $('resendOtp'); clearInterval(cooldown);
-    var left = sec; b.disabled = true; b.textContent = 'Resend OTP in ' + left + 's';
-    cooldown = setInterval(function () {
-      left -= 1;
-      if (left <= 0) { clearInterval(cooldown); b.disabled = false; b.textContent = 'Resend OTP'; }
-      else b.textContent = 'Resend OTP in ' + left + 's';
-    }, 1000);
-  }
-
-  function sendOtp(btn) {
+  $('registerForm').addEventListener('submit', function (e) {
+    e.preventDefault();
     var name = $('regName').value.trim(), phone = $('regPhone').value.trim();
     var email = $('regEmail').value.trim(), pass = $('regPass').value;
     if (name.length < 2) return showAlert('authAlert', 'Please enter your full name.', 'err');
@@ -329,33 +320,14 @@
     if (pass.length < 6) return showAlert('authAlert', 'Password must be at least 6 characters.', 'err');
 
     hideAlert('authAlert');
-    var label = btn.textContent; busy(btn, true, 'Sending…');
-    api('send_otp', { phone: phone, email: email }).then(function (r) {
-      busy(btn, false, label);
-      if (r.status !== 'ok') return showAlert('authAlert', r.message || 'Could not send the OTP.', 'err');
-      state.regPhone = phone;
-      $('registerForm').hidden = true; $('otpForm').hidden = false;
-      $('otpPhoneDisplay').textContent = '+91 ' + phone;
-      $('otpInput').value = ''; $('otpInput').focus();
-      startCooldown(30);
-      showAlert('authAlert', r.message, 'ok');
-    });
-  }
-  $('registerForm').addEventListener('submit', function (e) { e.preventDefault(); sendOtp($('sendOtpBtn')); });
-  $('resendOtp').addEventListener('click', function () { sendOtp($('resendOtp')); });
-  $('changePhone').addEventListener('click', function () { $('otpForm').hidden = true; $('registerForm').hidden = false; hideAlert('authAlert'); });
-
-  $('otpForm').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var otp = $('otpInput').value.trim();
-    if (otp.length !== 6) return showAlert('authAlert', 'Please enter the 6-digit OTP.', 'err');
-    var btn = $('verifyOtpBtn'); busy(btn, true, 'Verifying…'); hideAlert('authAlert');
-    api('register_verified', {
-      otp: otp, name: $('regName').value, phone: state.regPhone, email: $('regEmail').value,
-      role: $('regRole').value, password: $('regPass').value
+    var btn = $('regBtn');
+    busy(btn, true, 'Creating account…');
+    api('register_direct', {
+      name: name, phone: phone, email: email,
+      role: $('regRole').value, password: pass
     }).then(function (r) {
-      busy(btn, false, 'Verify OTP & create account');
-      if (r.status !== 'ok') return showAlert('authAlert', r.message || 'OTP verification failed.', 'err');
+      busy(btn, false, 'Create account & continue');
+      if (r.status !== 'ok') return showAlert('authAlert', r.message || 'Registration failed.', 'err');
       $('regPass').value = '';
       afterAuth(r);
     });
@@ -391,7 +363,7 @@
     renderCart();
     if (state.cart.length && !state.user) {
       state.pendingCheckout = true;
-      openAuth('register', 'Verify your mobile once to place your order. Your cart is saved.');
+      openAuth('register', 'Create an account or log in to complete your order. Your cart is saved.');
       return;
     }
     if (state.user) {
@@ -449,7 +421,7 @@
 
     hideAlert('orderAlert');
     state.paying = true;
-    var btn = $('payBtn'); busy(btn, true, 'Preparing secure payment…');
+    var btn = $('payBtn'); busy(btn, true, 'Opening Razorpay…');
 
     api('create_order', {
       recipientName: $('addrName').value.trim(), careOf: $('addrCareOf').value.trim(),
@@ -463,7 +435,7 @@
       if (o.status !== 'ok') {
         endPaying();
         if (o.code === 'session') { state.pendingCheckout = true; closeModal('checkoutModal'); openAuth('login', 'Your session expired. Please log in again; your cart is saved.'); return; }
-        showAlert('orderAlert', o.message || 'Could not create the order.', 'err');
+        showAlert('orderAlert', o.message || 'Could not initiate payment.', 'err');
         loadProducts();
         return;
       }
@@ -471,7 +443,7 @@
         openRazorpay(o);
       }, function () {
         endPaying();
-        showAlert('orderAlert', 'Could not load the payment window. Please check your internet connection and try again.', 'err');
+        showAlert('orderAlert', 'Could not load Razorpay checkout. Please check your internet connection and try again.', 'err');
       });
     });
   });
@@ -486,22 +458,23 @@
         ondismiss: function () {
           if (done) return;
           endPaying();
-          showAlert('orderAlert', 'Payment was not completed. You have not been charged and your cart is saved.', 'err');
+          showAlert('orderAlert', 'Payment was cancelled. No order has been placed and your cart is saved.', 'err');
         }
       },
       handler: function (resp) {
         done = true;
-        busy($('payBtn'), true, 'Confirming payment…');
+        busy($('payBtn'), true, 'Verifying payment & placing order…');
         api('verify_payment', {
           orderId: o.orderId,
           razorpay_order_id: resp.razorpay_order_id,
           razorpay_payment_id: resp.razorpay_payment_id,
-          razorpay_signature: resp.razorpay_signature
+          razorpay_signature: resp.razorpay_signature,
+          checkoutToken: o.checkoutToken
         }).then(function (v) {
           endPaying();
           if (v.status === 'ok') return paymentDone(v.orderId);
           showAlert('orderAlert', (v.message || 'We could not confirm the payment yet.') +
-            ' Your order ID is ' + o.orderId + '. If money was deducted, the order will be confirmed automatically within about 10 minutes, or contact us on +91 74477 55770.', 'err');
+            ' Reference ID: ' + o.orderId + '. If money was deducted, contact us on +91 74477 55770.', 'err');
         });
       }
     });

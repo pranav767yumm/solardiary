@@ -18,7 +18,14 @@
   f.appendChild(hp);
 
   /* input limits + honest privacy note */
-  var el=f.elements; el['name'].maxLength=100; el['contact'].maxLength=120; el['msg'].maxLength=1000;
+  var el=f.elements;
+  el['name'].maxLength=100;
+  el['phone'].maxLength=10;
+  el['email'].maxLength=120;
+  el['msg'].maxLength=1000;
+  el['phone'].addEventListener('input',function(){
+    this.value=this.value.replace(/\D/g,'').slice(0,10);
+  });
   var note=f.querySelector('.form-note');
   if(note) note.textContent='We use your details only to reply to you about Solar Diary. By sending, you agree to be contacted.';
 
@@ -71,7 +78,7 @@
   });
 
   function mailFallback(d){
-    var body='Name: '+d.get('name')+'\nContact: '+d.get('contact')+'\nI am a: '+d.get('role')+'\nPincode: '+d.get('pincode')+'\nLanguage: '+d.get('lang')+'\n\n'+d.get('msg');
+    var body='Name: '+d.get('name')+'\nMobile: '+d.get('phone')+'\nEmail: '+d.get('email')+'\nI am a: '+d.get('role')+'\nPincode: '+d.get('pincode')+'\nLanguage: '+d.get('lang')+'\n\n'+d.get('msg');
     window.location.href='mailto:solardiaryofficial@gmail.com?subject='+encodeURIComponent('www.solardiary.in enquiry \u2013 '+d.get('role'))+'&body='+encodeURIComponent(body);
   }
 
@@ -79,20 +86,25 @@
     e.preventDefault();
     if(sending) return;
     var d=new FormData(f);
-    var name=(d.get('name')||'').trim(), contact=(d.get('contact')||'').trim();
-    var digits=contact.replace(/\D/g,'');
-    var okEmail=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact);
-    var okPhone=/^[+\d\s\-()]+$/.test(contact)&&digits.length>=10&&digits.length<=13;
-    if(name.length<2){out.textContent='Please add your name.';return;}
-    if(!okEmail&&!okPhone){out.textContent='Please add a valid 10-digit phone number or an email address.';return;}
+    var name=(d.get('name')||'').trim();
+    var phone=(d.get('phone')||'').replace(/\D/g,'').slice(-10);
+    var email=(d.get('email')||'').trim();
+    var okPhone=/^[6-9][0-9]{9}$/.test(phone);
+    var okEmail=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+
+    if(name.length<2){out.textContent='Please add your name.';el['name'].focus();return;}
+    if(!okPhone){out.textContent='Please enter a valid 10-digit Indian mobile number.';el['phone'].focus();return;}
+    if(!okEmail){out.textContent='Please enter a valid email address.';el['email'].focus();return;}
     var pc=(d.get('pincode')||'').trim();
-    if(pc&&!validPin(pc)){out.textContent='Please enter a valid 6-digit pincode, or leave it blank.';return;}
+    if(pc&&!validPin(pc)){out.textContent='Please enter a valid 6-digit pincode, or leave it blank.';pin.focus();return;}
     if(Date.now()-lastSent<30000){out.textContent='Please wait a few seconds before sending again.';return;}
 
     var btn=f.querySelector('button[type=submit]');
     sending=true; btn.disabled=true; out.textContent='Sending\u2026';
     var payload=new URLSearchParams();
     d.forEach(function(v,k){payload.append(k,v);});
+    payload.set('phone',phone);
+    payload.set('email',email);
     payload.append('action','lead');
     payload.append('token',TOKEN);
     payload.append('elapsed',String(Date.now()-loadedAt));
@@ -104,7 +116,7 @@
       .then(function(j){
         if(j&&j.status==='ok'){
           lastSent=Date.now(); f.reset(); pinMsg('');
-          out.textContent=okEmail?'Thank you! We have received your enquiry. A confirmation email is on its way, and we will contact you soon.':'Thank you! We have received your enquiry and will contact you soon.';
+          out.textContent='Thank you! We have received your enquiry. A confirmation email has been sent to '+email+', and we will contact you soon.';
         } else {
           out.textContent=(j&&j.message)||'Could not send your enquiry. Please try again.';
         }

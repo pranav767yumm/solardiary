@@ -2,18 +2,17 @@
  * Solar Diary™ – ONE backend for the whole website (Code.gs)
  *
  * One Google Sheet, one Apps Script, one web-app URL:
- *   Leads      – enquiries from the contact form on index.html
+ *   Leads      – enquiries from the contact form on index.html (with separate Phone & Email columns)
  *   Products   – live catalogue + stock (you edit this tab)
- *   Users      – registered customers (mobile verified by OTP)
- *   Orders     – every order, with Razorpay payment details
- *   OTP_Logs   – OTP audit trail (OTPs are stored hashed)
+ *   Users      – registered customers (instant registration without OTP)
+ *   Orders     – ONLY orders with verified Razorpay online payment are recorded here
  *   Rejected   – blocked / spam requests
  *
- * SECRET KEYS ARE NOT KEPT IN THIS FILE.
- * Add them in: Project Settings (gear icon) → Script properties:
- *   RAZORPAY_KEY_ID      e.g. rzp_test_xxxxxxxxxxxx   (later rzp_live_...)
- *   RAZORPAY_KEY_SECRET  your Razorpay key secret
- *   RENFLAIR_API_KEY     your Renflair SMS API key
+ * SECRET KEYS:
+ *   Fallback test keys are pre-loaded below so you can test immediately,
+ *   or override them anytime in Project Settings (gear icon) → Script properties:
+ *     RAZORPAY_KEY_ID
+ *     RAZORPAY_KEY_SECRET
  */
 
 const CONFIG = {
@@ -23,13 +22,15 @@ const CONFIG = {
   BRAND: 'Solar Diary™',
   SHIPPING_FLAT: 0,          // ₹ shipping per order (0 = free shipping)
   FREE_SHIPPING_ABOVE: 0,    // if > 0, orders at/above this subtotal ship free
-  OTP_EXPIRY_MINS: 10,
-  SESSION_DAYS: 30
+  SESSION_DAYS: 30,
+  // Razorpay Test Mode Credentials (can also be overridden via Script Properties)
+  RAZORPAY_KEY_ID: 'rzp_test_U7ZEBjkYZ5Y2sK',
+  RAZORPAY_KEY_SECRET: 'fxKSTXputkIaBZkFqirZbSzk'
 };
 
 const T = {
   PRODUCTS: 'Products', USERS: 'Users', ORDERS: 'Orders',
-  LEADS: 'Leads', OTP: 'OTP_Logs', REJECT: 'Rejected'
+  LEADS: 'Leads', REJECT: 'Rejected'
 };
 
 const PRODUCT_HEADERS = [
@@ -38,8 +39,8 @@ const PRODUCT_HEADERS = [
   'Visual Type', 'Image URL (optional)', 'Active (YES/NO)'
 ];
 const USER_HEADERS = ['Registered At', 'User ID', 'Full Name', 'Email', 'Phone', 'Password Hash', 'Role'];
-const LEAD_HEADERS = ['Received At', 'Name', 'Phone / Email', 'I am a', 'Pincode', 'District', 'State', 'Language', 'Message', 'Page'];
-const OTP_HEADERS = ['Created At', 'Phone', 'OTP Hash', 'Expires At (ms)', 'Status'];
+// Separate Phone and Email columns for Leads (signature column index 3 = 'Email')
+const LEAD_HEADERS = ['Received At', 'Name', 'Phone', 'Email', 'I am a', 'Pincode', 'District', 'State', 'Language', 'Message', 'Page'];
 const ORDER_HEADERS = [
   'Order Date', 'Order ID', 'User ID',
   'Recipient Name', 'Care Of (C/o, S/o, D/o, W/o)', 'Recipient Mobile', 'Email',
@@ -63,9 +64,8 @@ function setup() {
   const ss = ss_();
   sheet_(ss, T.PRODUCTS, PRODUCT_HEADERS, -1);
   sheet_(ss, T.USERS, USER_HEADERS, -1);
-  sheet_(ss, T.LEADS, LEAD_HEADERS, -1);
-  sheet_(ss, T.ORDERS, ORDER_HEADERS, 17);   // an old-format Orders tab is renamed automatically
-  sheet_(ss, T.OTP, OTP_HEADERS, 2);         // an old plain-text OTP tab is renamed automatically
+  sheet_(ss, T.LEADS, LEAD_HEADERS, 3);      // upgrades old single-column Phone/Email Leads tab automatically
+  sheet_(ss, T.ORDERS, ORDER_HEADERS, 17);
   sheet_(ss, T.REJECT, ['Timestamp', 'Reason', 'Action', 'Identifier'], -1);
 
   const pSh = ss.getSheetByName(T.PRODUCTS);
@@ -75,28 +75,17 @@ function setup() {
       499, 'per diary, incl. GST', 100, 'English, Hindi, Marathi', 'diary-classic', '', 'YES']);
   }
   sessionSecret_();
-  // These calls make Google ask for all permissions now
   MailApp.getRemainingDailyQuota();
   UrlFetchApp.fetch('https://api.razorpay.com', { muteHttpExceptions: true });
-  UrlFetchApp.fetch('https://sms.renflair.in', { muteHttpExceptions: true });
   checkSetup();
 }
 
 function checkSetup() {
-  ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RENFLAIR_API_KEY'].forEach(function (k) {
-    Logger.log(k + ': ' + (prop_(k) ? 'OK' : 'MISSING – add it in Project Settings → Script properties'));
-  });
   const id = prop_('RAZORPAY_KEY_ID');
+  const sec = prop_('RAZORPAY_KEY_SECRET');
+  Logger.log('RAZORPAY_KEY_ID: ' + (id ? 'OK (' + id + ')' : 'MISSING'));
+  Logger.log('RAZORPAY_KEY_SECRET: ' + (sec ? 'OK' : 'MISSING'));
   if (id) Logger.log('Razorpay mode: ' + (id.indexOf('rzp_test_') === 0 ? 'TEST (no real money)' : 'LIVE'));
-}
-
-/** Run once: checks every 10 minutes for payments that were made but not confirmed in the browser. */
-function installReconcileTrigger() {
-  ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'reconcilePendingOrders') ScriptApp.deleteTrigger(t);
-  });
-  ScriptApp.newTrigger('reconcilePendingOrders').timeBased().everyMinutes(10).create();
-  Logger.log('Reconcile trigger installed.');
 }
 
 /* =====================  GET: live products + stock  ===================== */
@@ -127,8 +116,7 @@ function doPost(e) {
     const action = clean_(p.action, 25) || 'lead';
     switch (action) {
       case 'lead': return handleLead_(p);
-      case 'send_otp': return handleSendOtp_(p);
-      case 'register_verified': return handleRegister_(p);
+      case 'register_direct': return handleRegisterDirect_(p);
       case 'login': return handleLogin_(p);
       case 'me': return handleMe_(p);
       case 'create_order': return handleCreateOrder_(p);
@@ -144,10 +132,11 @@ function doPost(e) {
   }
 }
 
-/* =====================  1. Contact-form enquiries → Leads tab  ===================== */
+/* =====================  1. Contact-form enquiries → Leads tab (Both Phone & Email required)  ===================== */
 function handleLead_(p) {
   const name = clean_(p.name, 100);
-  const contact = clean_(p.contact, 120);
+  const phone = clean_(p.phone, 20).replace(/\D/g, '').slice(-10);
+  const email = clean_(p.email, 120).toLowerCase();
   const role = clean_(p.role, 60);
   const pincode = clean_(p.pincode, 10).replace(/\D/g, '');
   const district = clean_(p.district, 80);
@@ -159,121 +148,65 @@ function handleLead_(p) {
 
   if (elapsed && elapsed < 1500) return reject_('too_fast', p);
 
-  const digits = contact.replace(/\D/g, '');
-  const okEmail = isEmail_(contact);
-  const okPhone = /^[+\d\s\-()]+$/.test(contact) && digits.length >= 10 && digits.length <= 13;
+  const okPhone = /^[6-9][0-9]{9}$/.test(phone);
+  const okEmail = isEmail_(email);
   if (name.length < 2) return err_('Please add your name.');
-  if (!okEmail && !okPhone) return err_('Please add a valid 10-digit phone number or an email address.');
+  if (!okPhone) return err_('Please add a valid 10-digit Indian mobile number.');
+  if (!okEmail) return err_('Please add a valid email address.');
   if (pincode && !/^[1-9][0-9]{5}$/.test(pincode)) return err_('Please enter a valid 6-digit pincode, or leave it blank.');
-  if (!hit_('lead_' + sha256_(contact.toLowerCase()).slice(0, 16), 3, 3600)) {
+  if (!hit_('lead_' + sha256_(phone + '|' + email).slice(0, 16), 3, 3600)) {
     return err_('Too many enquiries from this contact. Please try again later.');
   }
 
-  sheet_(ss_(), T.LEADS, LEAD_HEADERS, -1)
-    .appendRow([new Date(), cell_(name), cell_(contact), cell_(role), pincode, cell_(district), cell_(state), cell_(lang), cell_(msg), cell_(page)]);
+  sheet_(ss_(), T.LEADS, LEAD_HEADERS, 3)
+    .appendRow([new Date(), cell_(name), phone, cell_(email), cell_(role), pincode, cell_(district), cell_(state), cell_(lang), cell_(msg), cell_(page)]);
 
   mail_({
-    to: CONFIG.NOTIFY_EMAILS, replyTo: okEmail ? contact : CONFIG.NOTIFY_EMAILS,
+    to: CONFIG.NOTIFY_EMAILS, replyTo: email,
     subject: 'New enquiry – ' + name + ' (' + role + ')',
-    body: 'Name: ' + name + '\nContact: ' + contact + '\nI am a: ' + role + '\nPincode: ' + pincode + ' ' + district + ' ' + state +
+    body: 'Name: ' + name + '\nMobile: +91 ' + phone + '\nEmail: ' + email + '\nI am a: ' + role +
+      '\nPincode: ' + pincode + ' ' + district + ' ' + state +
       '\nLanguage: ' + lang + '\n\nMessage:\n' + msg + '\n\nPage: ' + page
   });
-  if (okEmail) {
-    mail_({
-      to: contact,
-      subject: 'We received your enquiry – ' + CONFIG.BRAND,
-      body: 'Hi ' + name + ',\n\nThank you for contacting ' + CONFIG.BRAND + '. We have received your enquiry and will get back to you soon.\n\nWarm regards,\n' + CONFIG.BRAND + ' Team\nwww.solardiary.in'
-    });
-  }
+  mail_({
+    to: email,
+    subject: 'We received your enquiry – ' + CONFIG.BRAND,
+    body: 'Hi ' + name + ',\n\nThank you for contacting ' + CONFIG.BRAND + '. We have received your enquiry (Mobile: +91 ' + phone + ') and will get back to you soon.\n\nWarm regards,\n' + CONFIG.BRAND + ' Team\nwww.solardiary.in'
+  });
   return json_({ status: 'ok' });
 }
 
-/* =====================  2. Send OTP  ===================== */
-function handleSendOtp_(p) {
-  const phone = clean_(p.phone, 20).replace(/\D/g, '').slice(-10);
-  const email = clean_(p.email, 120).toLowerCase();
-  if (!/^[6-9][0-9]{9}$/.test(phone)) return err_('Enter a valid 10-digit Indian mobile number.');
-  if (email && !isEmail_(email)) return err_('Enter a valid email address.');
-
-  const ss = ss_();
-  const users = readRows_(sheet_(ss, T.USERS, USER_HEADERS, -1));
-  for (let i = 0; i < users.length; i++) {
-    if (phoneOf_(users[i][4]) === phone) return err_('This mobile number is already registered. Please log in.');
-    if (email && String(users[i][3]).toLowerCase() === email) return err_('This email is already registered. Please log in.');
-  }
-
-  const cache = CacheService.getScriptCache();
-  if (cache.get('otp_last_' + phone)) return err_('Please wait 30 seconds before requesting another OTP.');
-  if (!hit_('otp_cnt_' + phone, 5, 3600)) return err_('Too many OTP requests. Please try again after an hour.');
-
-  const otp = String(100000 + (parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 8), 16) % 900000));
-  const otpSh = sheet_(ss, T.OTP, OTP_HEADERS, 2);
-  otpSh.appendRow([new Date(), phone, otpHash_(otp, phone), Date.now() + CONFIG.OTP_EXPIRY_MINS * 60000, 'PENDING']);
-  const rowNum = otpSh.getLastRow();
-
-  const sms = sendOtpSms_(phone, otp);
-  if (!sms.ok) {
-    otpSh.getRange(rowNum, 5).setValue('SMS_FAILED');
-    return err_(sms.error);
-  }
-  cache.put('otp_last_' + phone, '1', 30);
-  cache.remove('otp_try_' + phone);
-  return json_({ status: 'ok', message: '6-digit OTP sent to +91 ' + phone });
-}
-
-/* =====================  3. Verify OTP + create account  ===================== */
-function handleRegister_(p) {
+/* =====================  2. Direct registration (No OTP required right now)  ===================== */
+function handleRegisterDirect_(p) {
   const name = clean_(p.name, 100);
   const email = clean_(p.email, 120).toLowerCase();
   const phone = clean_(p.phone, 20).replace(/\D/g, '').slice(-10);
-  const otp = clean_(p.otp, 10).replace(/\D/g, '');
   const password = String(p.password || '');
   const role = clean_(p.role, 60) || 'Rooftop solar owner';
 
-  if (!/^[6-9][0-9]{9}$/.test(phone)) return err_('Enter a valid 10-digit mobile number.');
-  if (otp.length !== 6) return err_('Please enter the 6-digit OTP.');
   if (name.length < 2) return err_('Please enter your full name.');
+  if (!/^[6-9][0-9]{9}$/.test(phone)) return err_('Enter a valid 10-digit Indian mobile number.');
   if (!isEmail_(email)) return err_('Please enter a valid email address.');
   if (password.length < 6 || password.length > 72) return err_('Password must be 6 to 72 characters.');
 
-  const cache = CacheService.getScriptCache();
-  const tryKey = 'otp_try_' + phone;
-  if (Number(cache.get(tryKey) || 0) >= 5) return err_('Too many wrong attempts. Please request a new OTP.');
-
-  const ss = ss_();
-  const otpSh = sheet_(ss, T.OTP, OTP_HEADERS, 2);
-  const found = latestOtp_(otpSh, phone);
-  if (!found || String(found.row[4]) !== 'PENDING') return err_('No active OTP found. Click Resend OTP.');
-  if (Date.now() > Number(found.row[3])) {
-    otpSh.getRange(found.rowNum, 5).setValue('EXPIRED');
-    return err_('OTP expired. Please request a new OTP.');
-  }
-  if (!safeEq_(String(found.row[2]), otpHash_(otp, phone))) {
-    const n = Number(cache.get(tryKey) || 0) + 1;
-    cache.put(tryKey, String(n), 600);
-    if (n >= 5) otpSh.getRange(found.rowNum, 5).setValue('LOCKED');
-    return err_('Incorrect OTP. Please check your SMS and try again.');
-  }
-
-  const uSh = sheet_(ss, T.USERS, USER_HEADERS, -1);
+  const uSh = sheet_(ss_(), T.USERS, USER_HEADERS, -1);
   const users = readRows_(uSh);
   for (let i = 0; i < users.length; i++) {
     if (phoneOf_(users[i][4]) === phone) return err_('This mobile number is already registered. Please log in.');
     if (String(users[i][3]).toLowerCase() === email) return err_('This email is already registered. Please log in.');
   }
 
-  otpSh.getRange(found.rowNum, 5).setValue('VERIFIED');
   const userId = 'USR-' + Utilities.getUuid().slice(0, 8).toUpperCase();
   uSh.appendRow([new Date(), userId, cell_(name), cell_(email), phone, newPasswordHash_(password), cell_(role)]);
 
   return json_({
-    status: 'ok', message: 'Mobile verified & account created!',
+    status: 'ok', message: 'Account created!',
     session: makeSession_(userId),
     user: { userId: userId, name: name, email: email, phone: phone, role: role }
   });
 }
 
-/* =====================  4. Login / session check  ===================== */
+/* =====================  3. Login / session check  ===================== */
 function handleLogin_(p) {
   const loginId = clean_(p.loginId, 120).toLowerCase();
   const password = String(p.password || '');
@@ -291,7 +224,7 @@ function handleLogin_(p) {
     const match = String(r[3]).toLowerCase() === loginId || (phoneLike.length === 10 && phoneOf_(r[4]) === phoneLike);
     if (!match) continue;
     if (checkPassword_(password, r[5])) {
-      if (String(r[5]).indexOf('v2:') !== 0) sh.getRange(i + 2, 6).setValue(newPasswordHash_(password)); // upgrade old hash
+      if (String(r[5]).indexOf('v2:') !== 0) sh.getRange(i + 2, 6).setValue(newPasswordHash_(password));
       cache.remove(failKey);
       return json_({ status: 'ok', session: makeSession_(r[1]), user: publicUser_(r) });
     }
@@ -307,7 +240,7 @@ function handleMe_(p) {
   return json_({ status: 'ok', user: publicUser_(u.row) });
 }
 
-/* =====================  5. Create order + Razorpay order  ===================== */
+/* =====================  4. Create Razorpay payment intent (Does NOT record order in Sheet yet)  ===================== */
 function handleCreateOrder_(p) {
   const u = userBySession_(p.session);
   if (!u) return sessionError_();
@@ -335,35 +268,40 @@ function handleCreateOrder_(p) {
   if (!keyId || !prop_('RAZORPAY_KEY_SECRET')) return err_('Online payment is not configured yet. Please contact us.');
 
   const orderId = 'ORD-' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyMMdd') + '-' + Utilities.getUuid().slice(0, 5).toUpperCase();
+  const amountPaise = Math.round(total * 100);
   const rz = rzp_('post', '/orders', {
-    amount: Math.round(total * 100), currency: 'INR', receipt: orderId,
+    amount: amountPaise, currency: 'INR', receipt: orderId,
     notes: { orderId: orderId, userId: u.row[1] }
   });
   if (rz.code !== 200 || !rz.json.id) {
     Logger.log('Razorpay create order failed: ' + rz.code + ' ' + JSON.stringify(rz.json));
-    return err_('Could not start the payment. Please try again in a moment.');
+    return err_('Could not start Razorpay payment. Please try again in a moment.');
   }
 
-  const row = new Array(ORDER_HEADERS.length).fill('');
-  row[O.DATE] = new Date(); row[O.ID] = orderId; row[O.USER] = u.row[1];
-  row[O.NAME] = cell_(a.name); row[O.CAREOF] = cell_(a.careOf); row[O.MOBILE] = a.mobile; row[O.EMAIL] = cell_(String(u.row[3] || ''));
-  row[O.HOUSE] = cell_(a.house); row[O.STREET] = cell_(a.street); row[O.LANDMARK] = cell_(a.landmark);
-  row[O.AREA] = cell_(a.area); row[O.CITY] = cell_(a.city); row[O.PO] = cell_(a.po);
-  row[O.DISTRICT] = cell_(a.district); row[O.STATE] = cell_(a.state); row[O.PIN] = a.pin;
-  row[O.ITEMS] = built.lines.map(function (l) { return l.title + ' (' + l.lang + ') × ' + l.qty + ' = ₹' + (l.price * l.qty); }).join('; ');
-  row[O.ITEMS_JSON] = JSON.stringify(built.lines.map(function (l) { return { productId: l.productId, qty: l.qty, lang: l.lang }; }));
-  row[O.SUBTOTAL] = sub; row[O.SHIPPING] = ship; row[O.TOTAL] = total;
-  row[O.METHOD] = 'Razorpay'; row[O.RZP_ORDER] = rz.json.id; row[O.STATUS] = 'Awaiting Payment';
-  sheet_(ss_(), T.ORDERS, ORDER_HEADERS, 17).appendRow(row);
+  // Store pending checkout payload securely in CacheService (6 hours) — written to Orders sheet ONLY after payment succeeds!
+  const pendingPayload = {
+    orderId: orderId,
+    rzpOrderId: rz.json.id,
+    userId: String(u.row[1]),
+    userEmail: String(u.row[3] || ''),
+    addr: a,
+    lines: built.lines,
+    sub: sub,
+    ship: ship,
+    total: total,
+    amountPaise: amountPaise
+  };
+  const checkoutToken = Utilities.getUuid().replace(/-/g, '');
+  CacheService.getScriptCache().put('chk_' + rz.json.id, JSON.stringify(pendingPayload), 21600);
 
   return json_({
-    status: 'ok', orderId: orderId, rzpOrderId: rz.json.id, amountPaise: Math.round(total * 100),
-    keyId: keyId, subtotal: sub, shipping: ship, total: total,
+    status: 'ok', orderId: orderId, rzpOrderId: rz.json.id, amountPaise: amountPaise,
+    keyId: keyId, subtotal: sub, shipping: ship, total: total, checkoutToken: checkoutToken,
     prefill: { name: String(u.row[2]), email: String(u.row[3] || ''), contact: a.mobile }
   });
 }
 
-/* =====================  6. Verify Razorpay payment  ===================== */
+/* =====================  5. Verify Razorpay payment & ONLY THEN record order in Google Sheet  ===================== */
 function handleVerifyPayment_(p) {
   const u = userBySession_(p.session);
   if (!u) return sessionError_();
@@ -374,22 +312,103 @@ function handleVerifyPayment_(p) {
   const sig = clean_(p.razorpay_signature, 128);
   if (!orderId || !rzpOrderId || !payId || !sig) return err_('Incomplete payment details.');
 
-  const oSh = sheet_(ss_(), T.ORDERS, ORDER_HEADERS, 17);
-  const found = findOrder_(oSh, orderId);
-  if (!found) return err_('Order not found.');
-  if (String(found.row[O.USER]) !== String(u.row[1])) return err_('This order does not belong to your account.');
-  if (String(found.row[O.RZP_ORDER]) !== rzpOrderId) return err_('Payment does not match this order.');
-
+  // 1. Verify HMAC-SHA256 signature from Razorpay
   const expected = hmac_(rzpOrderId + '|' + payId, prop_('RAZORPAY_KEY_SECRET'));
   if (!safeEq_(expected, sig)) {
-    oSh.getRange(found.rowNum, O.NOTES + 1).setValue('Signature mismatch for payment ' + payId);
-    return err_('Payment could not be verified. If money was deducted it will be reviewed by our team.');
+    return err_('Payment signature could not be verified. Order was not placed.');
   }
-  finalizeOrder_(oSh, found.rowNum, payId);
-  return json_({ status: 'ok', orderId: orderId, total: Number(found.row[O.TOTAL]) });
+
+  const oSh = sheet_(ss_(), T.ORDERS, ORDER_HEADERS, 17);
+
+  // Idempotency check: if already recorded for this orderId / paymentId, return success immediately
+  const existing = findOrder_(oSh, orderId);
+  if (existing) {
+    return json_({ status: 'ok', orderId: orderId, total: Number(existing.row[O.TOTAL]) });
+  }
+
+  // 2. Retrieve checkout details from cache
+  const cache = CacheService.getScriptCache();
+  const rawCached = cache.get('chk_' + rzpOrderId);
+  if (!rawCached) {
+    return err_('Checkout session expired. Please contact support with Payment ID: ' + payId);
+  }
+  const chk = JSON.parse(rawCached);
+  if (String(chk.userId) !== String(u.row[1]) || String(chk.orderId) !== orderId) {
+    return err_('Order details mismatch.');
+  }
+
+  // 3. Server-to-server check with Razorpay API to confirm exact paid amount & status (captured / authorized)
+  const payCheck = rzp_('get', '/payments/' + encodeURIComponent(payId));
+  if (payCheck.code !== 200 || !payCheck.json || payCheck.json.order_id !== rzpOrderId) {
+    return err_('Could not confirm payment status with Razorpay.');
+  }
+  const rzpStatus = String(payCheck.json.status || '');
+  const rzpAmount = Number(payCheck.json.amount || 0);
+  if ((rzpStatus !== 'captured' && rzpStatus !== 'authorized') || rzpAmount !== Number(chk.amountPaise)) {
+    return err_('Payment amount or status did not match the order total.');
+  }
+
+  // 4. Payment verified for full amount! Deduct stock and write directly to Orders sheet
+  const need = {};
+  chk.lines.forEach(function (l) { need[l.productId] = (need[l.productId] || 0) + Number(l.qty); });
+
+  const pSh = ss_().getSheetByName(T.PRODUCTS);
+  const pData = pSh.getDataRange().getValues();
+  const short = [];
+  Object.keys(need).forEach(function (pid) {
+    let found = false;
+    for (let i = 1; i < pData.length; i++) {
+      if (String(pData[i][0]).trim() === pid) {
+        found = true;
+        const cur = Number(pData[i][6]) || 0;
+        if (cur < need[pid]) short.push(pData[i][2] + ' (needed ' + need[pid] + ', had ' + cur + ')');
+        pSh.getRange(i + 1, 7).setValue(Math.max(0, cur - need[pid]));
+        break;
+      }
+    }
+    if (!found) short.push(pid + ' (product missing)');
+  });
+
+  const a = chk.addr;
+  const orderStatus = short.length ? 'Paid – STOCK SHORT' : 'Paid';
+  const row = new Array(ORDER_HEADERS.length).fill('');
+  row[O.DATE] = new Date();
+  row[O.ID] = chk.orderId;
+  row[O.USER] = chk.userId;
+  row[O.NAME] = cell_(a.name);
+  row[O.CAREOF] = cell_(a.careOf);
+  row[O.MOBILE] = a.mobile;
+  row[O.EMAIL] = cell_(chk.userEmail);
+  row[O.HOUSE] = cell_(a.house);
+  row[O.STREET] = cell_(a.street);
+  row[O.LANDMARK] = cell_(a.landmark);
+  row[O.AREA] = cell_(a.area);
+  row[O.CITY] = cell_(a.city);
+  row[O.PO] = cell_(a.po);
+  row[O.DISTRICT] = cell_(a.district);
+  row[O.STATE] = cell_(a.state);
+  row[O.PIN] = a.pin;
+  row[O.ITEMS] = chk.lines.map(function (l) { return l.title + ' (' + l.lang + ') × ' + l.qty + ' = ₹' + (l.price * l.qty); }).join('; ');
+  row[O.ITEMS_JSON] = JSON.stringify(chk.lines.map(function (l) { return { productId: l.productId, qty: l.qty, lang: l.lang }; }));
+  row[O.SUBTOTAL] = chk.sub;
+  row[O.SHIPPING] = chk.ship;
+  row[O.TOTAL] = chk.total;
+  row[O.METHOD] = 'Razorpay (Online)';
+  row[O.RZP_ORDER] = chk.rzpOrderId;
+  row[O.RZP_PAY] = payId;
+  row[O.STATUS] = orderStatus;
+  row[O.PAID_AT] = new Date();
+  if (short.length) row[O.NOTES] = 'Stock short: ' + short.join('; ') + ' – restock or refund.';
+
+  oSh.appendRow(row);
+  SpreadsheetApp.flush();
+  cache.remove('chk_' + rzpOrderId);
+
+  notifyPaid_(row, short);
+  return json_({ status: 'ok', orderId: chk.orderId, total: Number(chk.total) });
 }
 
-/* =====================  7. My orders  ===================== */
+/* =====================  6. My orders  ===================== */
 function handleMyOrders_(p) {
   const u = userBySession_(p.session);
   if (!u) return sessionError_();
@@ -398,18 +417,15 @@ function handleMyOrders_(p) {
   for (let i = rows.length - 1; i >= 0 && out.length < 25; i--) {
     const r = rows[i];
     if (String(r[O.USER]) !== String(u.row[1])) continue;
-    const st = String(r[O.STATUS]);
-    if (st === 'Awaiting Payment' || st === 'Abandoned') continue;
     out.push({
       orderId: r[O.ID], date: Utilities.formatDate(new Date(r[O.DATE]), 'Asia/Kolkata', 'dd MMM yyyy'),
-      items: r[O.ITEMS], total: Number(r[O.TOTAL]), status: st, tracking: String(r[O.TRACKING] || '')
+      items: r[O.ITEMS], total: Number(r[O.TOTAL]), status: String(r[O.STATUS]), tracking: String(r[O.TRACKING] || '')
     });
   }
   return json_({ status: 'ok', orders: out });
 }
 
 /* =====================  Order helpers  ===================== */
-/** Validates the cart against the live Products tab. Prices ALWAYS come from the sheet, never from the browser. */
 function buildLines_(raw) {
   let items = [];
   try { items = JSON.parse(String(raw || '[]')); } catch (e) {}
@@ -447,68 +463,23 @@ function findOrder_(oSh, orderId) {
   return null;
 }
 
-/** Marks an order paid, deducts stock, sends SMS + emails. Safe to call twice (idempotent). */
-function finalizeOrder_(oSh, rowNum, paymentId) {
-  const row = oSh.getRange(rowNum, 1, 1, ORDER_HEADERS.length).getValues()[0];
-  if (String(row[O.STATUS]).indexOf('Paid') === 0) return { already: true };
-
-  let lines = [];
-  try { lines = JSON.parse(String(row[O.ITEMS_JSON])); } catch (e) {}
-  const need = {};
-  lines.forEach(function (l) { need[l.productId] = (need[l.productId] || 0) + Number(l.qty); });
-
-  const pSh = ss_().getSheetByName(T.PRODUCTS);
-  const pData = pSh.getDataRange().getValues();
-  const short = [];
-  Object.keys(need).forEach(function (pid) {
-    let found = false;
-    for (let i = 1; i < pData.length; i++) {
-      if (String(pData[i][0]).trim() === pid) {
-        found = true;
-        const cur = Number(pData[i][6]) || 0;
-        if (cur < need[pid]) short.push(pData[i][2] + ' (needed ' + need[pid] + ', had ' + cur + ')');
-        pSh.getRange(i + 1, 7).setValue(Math.max(0, cur - need[pid]));
-        break;
-      }
-    }
-    if (!found) short.push(pid + ' (product missing)');
-  });
-
-  const status = short.length ? 'Paid – STOCK SHORT' : 'Paid';
-  oSh.getRange(rowNum, O.RZP_PAY + 1, 1, 3).setValues([[paymentId, status, new Date()]]);
-  if (short.length) oSh.getRange(rowNum, O.NOTES + 1).setValue('Stock short: ' + short.join('; ') + ' – restock or refund.');
-  SpreadsheetApp.flush();
-
-  notifyPaid_(row, short);
-  return { already: false };
-}
-
 function notifyPaid_(r, short) {
   const orderId = r[O.ID], total = r[O.TOTAL], items = r[O.ITEMS];
   const label = addressLabel_(r);
-
-  const smsKey = prop_('RENFLAIR_API_KEY');
-  if (smsKey) {
-    try {
-      UrlFetchApp.fetch('https://sms.renflair.in/V3.php?API=' + encodeURIComponent(smsKey) +
-        '&PHONE=' + encodeURIComponent(String(r[O.MOBILE])) +
-        '&CNAME=' + encodeURIComponent(String(r[O.NAME]).split(' ')[0]) +
-        '&OID=' + encodeURIComponent(orderId), { muteHttpExceptions: true });
-    } catch (e) { Logger.log('SMS failed: ' + e); }
-  }
 
   mail_({
     to: CONFIG.NOTIFY_EMAILS,
     subject: 'New PAID order ' + orderId + ' – ₹' + total + (short.length ? ' (STOCK SHORT)' : ''),
     body: 'Order ID: ' + orderId + '\nUser ID: ' + r[O.USER] + '\nItems: ' + items + '\nTotal: ₹' + total +
-      '\nPayment: Razorpay ' + r[O.RZP_ORDER] + '\n' + (short.length ? '\n!! STOCK SHORT: ' + short.join('; ') + '\n' : '') +
+      '\nRazorpay Order ID: ' + r[O.RZP_ORDER] + '\nRazorpay Payment ID: ' + r[O.RZP_PAY] +
+      (short.length ? '\n!! STOCK SHORT: ' + short.join('; ') + '\n' : '') +
       '\n--- INDIA POST ADDRESS LABEL ---\n' + label
   });
   if (r[O.EMAIL]) {
     mail_({
       to: String(r[O.EMAIL]),
       subject: 'Order confirmed: ' + orderId + ' – ' + CONFIG.BRAND,
-      body: 'Hi ' + r[O.NAME] + ',\n\nThank you for ordering from ' + CONFIG.BRAND + '! Your payment was received.\n\nOrder ID: ' + orderId +
+      body: 'Hi ' + r[O.NAME] + ',\n\nThank you for ordering from ' + CONFIG.BRAND + '! Your online payment was received and your order is confirmed.\n\nOrder ID: ' + orderId +
         '\nItems: ' + items + '\nTotal paid: ₹' + total + '\n\nDelivery address:\n' + label +
         '\n\nWe will dispatch via India Post and share the tracking number in "My Orders" on www.solardiary.in/store.html.\n\nWarm regards,\n' + CONFIG.BRAND + ' Team'
     });
@@ -523,42 +494,7 @@ function addressLabel_(r) {
   ].filter(Boolean).join('\n');
 }
 
-/**
- * Safety net (runs every 10 min after installReconcileTrigger()):
- * if a customer paid but closed the browser before confirmation, this finds the payment at
- * Razorpay and completes the order. Unpaid orders older than 48 h become "Abandoned".
- */
-function reconcilePendingOrders() {
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) return;
-  try {
-    if (!prop_('RAZORPAY_KEY_ID')) return;
-    const oSh = sheet_(ss_(), T.ORDERS, ORDER_HEADERS, 17);
-    const last = oSh.getLastRow();
-    if (last < 2) return;
-    const data = oSh.getRange(2, 1, last - 1, ORDER_HEADERS.length).getValues();
-    let done = 0;
-    for (let i = 0; i < data.length && done < 30; i++) {
-      const r = data[i];
-      if (String(r[O.STATUS]) !== 'Awaiting Payment') continue;
-      const age = Date.now() - new Date(r[O.DATE]).getTime();
-      if (age < 3 * 60000) continue;
-      done++;
-      const rzId = String(r[O.RZP_ORDER]);
-      if (rzId) {
-        const res = rzp_('get', '/orders/' + encodeURIComponent(rzId) + '/payments');
-        const items = (res.json && res.json.items) || [];
-        const cap = items.filter(function (x) { return x.status === 'captured'; })[0];
-        if (cap) { finalizeOrder_(oSh, i + 2, cap.id); continue; }
-      }
-      if (age > 48 * 3600000) oSh.getRange(i + 2, O.STATUS + 1).setValue('Abandoned');
-    }
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-/* =====================  Razorpay / SMS  ===================== */
+/* =====================  Razorpay  ===================== */
 function rzp_(method, path, payload) {
   const opt = {
     method: method, muteHttpExceptions: true,
@@ -569,25 +505,6 @@ function rzp_(method, path, payload) {
   let j = {};
   try { j = JSON.parse(r.getContentText()); } catch (e) {}
   return { code: r.getResponseCode(), json: j };
-}
-
-function sendOtpSms_(phone, otp) {
-  const key = prop_('RENFLAIR_API_KEY');
-  if (!key) return { ok: false, error: 'SMS service is not configured yet. Please contact us.' };
-  try {
-    const r = UrlFetchApp.fetch('https://sms.renflair.in/V1.php?API=' + encodeURIComponent(key) +
-      '&PHONE=' + encodeURIComponent(phone) + '&OTP=' + encodeURIComponent(otp), { muteHttpExceptions: true });
-    const body = r.getContentText();
-    if (r.getResponseCode() !== 200) { Logger.log('Renflair HTTP ' + r.getResponseCode() + ' ' + body); return { ok: false, error: 'Could not send the SMS. Please try again.' }; }
-    try {
-      const j = JSON.parse(body);
-      if (j.return === false) { Logger.log('Renflair rejected: ' + body); return { ok: false, error: 'Could not send the SMS. Please try again.' }; }
-    } catch (e) {}
-    return { ok: true };
-  } catch (e) {
-    Logger.log('Renflair error: ' + e);
-    return { ok: false, error: 'Could not send the SMS. Please try again.' };
-  }
 }
 
 /* =====================  Users / sessions / passwords  ===================== */
@@ -633,19 +550,7 @@ function checkPassword_(pw, stored) {
     const parts = stored.split(':');
     return parts.length === 3 && safeEq_(hashPassword_(pw, parts[1]), parts[2]);
   }
-  return safeEq_(sha256_(pw + CONFIG.TOKEN), stored); // old accounts, upgraded on next login
-}
-
-function otpHash_(otp, phone) { return sha256_(otp + '|' + phone + '|' + sessionSecret_()); }
-function latestOtp_(sh, phone) {
-  const last = sh.getLastRow();
-  if (last < 2) return null;
-  const start = Math.max(2, last - 299);
-  const rows = sh.getRange(start, 1, last - start + 1, 5).getValues();
-  for (let i = rows.length - 1; i >= 0; i--) {
-    if (phoneOf_(rows[i][1]) === phone) return { rowNum: start + i, row: rows[i] };
-  }
-  return null;
+  return safeEq_(sha256_(pw + CONFIG.TOKEN), stored);
 }
 
 /* =====================  Products  ===================== */
@@ -675,9 +580,11 @@ function readProducts_(sh) {
 
 /* =====================  Generic helpers  ===================== */
 function ss_() { return SpreadsheetApp.openById(CONFIG.SHEET_ID); }
-function prop_(k) { return String(PropertiesService.getScriptProperties().getProperty(k) || '').trim(); }
+function prop_(k) {
+  const v = String(PropertiesService.getScriptProperties().getProperty(k) || '').trim();
+  return v || String(CONFIG[k] || '').trim();
+}
 
-/** Finds/creates a tab. sigIdx>=0: if that header differs from expected, the old tab is renamed (data kept) and a fresh one created. */
 function sheet_(ss, name, headers, sigIdx) {
   let sh = ss.getSheetByName(name);
   if (sh && sigIdx >= 0 && sh.getLastRow() >= 1) {
@@ -709,7 +616,7 @@ function hit_(key, limit, ttlSec) {
 function reject_(reason, p) {
   try {
     sheet_(ss_(), T.REJECT, ['Timestamp', 'Reason', 'Action', 'Identifier'], -1)
-      .appendRow([new Date(), reason, clean_(p.action, 25), cell_(clean_(p.phone || p.loginId || p.contact || '', 40))]);
+      .appendRow([new Date(), reason, clean_(p.action, 25), cell_(clean_(p.phone || p.loginId || p.email || '', 40))]);
   } catch (e) {}
   return json_({ status: 'error', message: 'Request blocked.' });
 }
@@ -721,7 +628,6 @@ function mail_(o) {
 function clean_(v, max) {
   return String(v == null ? '' : v).replace(/[\u0000-\u001F\u007F<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
-/** Stops spreadsheet formula injection (cells starting with = + - @). */
 function cell_(v) { v = String(v == null ? '' : v); return /^[=+\-@]/.test(v) ? "'" + v : v; }
 function isEmail_(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s)); }
 function phoneOf_(v) { return String(v).replace(/\D/g, '').slice(-10); }
